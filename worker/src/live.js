@@ -1,4 +1,5 @@
 import { discord, getLiveGame, getMatch } from './api.js';
+import { openWallet, reward } from './gold.js';
 import { formatRank } from './ranks.js';
 import { score } from './reports.js';
 import { GOLD, mention } from './ui.js';
@@ -27,13 +28,14 @@ export function createLive(ids, champions) {
     const wins = rows.filter((r) => r.stats.win).length;
     const split = wins > 0 && wins < rows.length;
     const title = remake ? '⚪ Remake' : split ? '⚔️ Friends on opposite teams' : wins ? '🟢 VICTORY' : '🔴 DEFEAT';
-    const lines = rows.map(({ id, stats: s, lp, rank }) => {
+    const lines = rows.map(({ id, stats: s, lp, rank, gold }) => {
       const cs = s.totalMinionsKilled + s.neutralMinionsKilled;
       const gain = lp === null || remake ? '' : ` · **${lp >= 0 ? '+' : ''}${lp} LP**`;
       return [
         `${split ? (s.win ? '🟢 ' : '🔴 ') : ''}${mention(id)} as **${champ(s.championId)}**`,
         `**${s.kills}/${s.deaths}/${s.assists}** · ${cs} CS${gain}`,
         rank ? `Now ${formatRank(rank)}` : '',
+        gold ? `+${gold} gold` : '',
         s.pentaKills ? '🔥 **PENTAKILL!**' : '',
       ].filter(Boolean).join('\n');
     });
@@ -48,6 +50,20 @@ export function createLive(ids, champions) {
   const removeLive = (env, game) => game.message_id
     && discord(env, 'DELETE', `/channels/${ids.liveChannelId}/messages/${game.message_id}`).catch((e) => console.error(e.message));
   const markDone = (env, game) => env.DB.prepare('UPDATE live_games SET done = 1 WHERE id = ? AND done = 0').bind(game.id).run();
+
+  // Pays everyone and marks the game done in one transaction, so a game can never pay twice.
+  // Returns false if another run got there first.
+  async function payAndClose(env, game, rows) {
+    const saved = await env.DB.batch([
+      ...rows.filter((r) => r.gold).flatMap((r) => [
+        openWallet(env, r.id),
+        env.DB.prepare(`UPDATE wallets SET gold = gold + ? WHERE discord_id = ?
+          AND EXISTS (SELECT 1 FROM live_games WHERE id = ? AND done = 0)`).bind(r.gold, r.id, game.id),
+      ]),
+      env.DB.prepare('UPDATE live_games SET done = 1 WHERE id = ? AND done = 0').bind(game.id),
+    ]);
+    return saved.at(-1).meta.changes > 0;
+  }
 
   // Returns any rank alerts.
   async function finish(env, game, match, members, refreshMember) {
@@ -65,14 +81,14 @@ export function createLive(ids, champions) {
       const played = rank && rank.wins + rank.losses - p.games;
       if (played === 0 && !stats.gameEndedInEarlySurrender) waiting = true;
       const lp = played === 1 && p.score !== null && rank.tier ? score(rank) - p.score : null;
-      rows.push({ id: p.id, stats, rank, lp });
+      rows.push({ id: p.id, stats, rank, lp, gold: reward(stats) });
     }
     // The match can appear before the new LP does. Give Riot a few minutes.
     if (waiting && game.tries < 3) {
       await env.DB.prepare('UPDATE live_games SET tries = tries + 1, tried_at = ? WHERE id = ?').bind(Date.now(), game.id).run();
       return alerts;
     }
-    if (!(await markDone(env, game)).meta.changes) return alerts;
+    if (!await payAndClose(env, game, rows)) return alerts;
     if (rows.length) await discord(env, 'POST', `/channels/${ids.resultsChannelId}/messages`, resultMessage(rows, match.info));
     await removeLive(env, game);
     return alerts;

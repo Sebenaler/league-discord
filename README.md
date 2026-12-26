@@ -15,8 +15,8 @@ Cloudflare's free plan.
 - **Live games and results.** Posts when a member starts a Solo/Duo game, then replaces it with the
   score and LP change.
 - **Alerts and a weekly recap.** Promotions, tier drops, biggest climb and most games.
-- **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold with
-  `/daily`, `/gold` and `/shop`.
+- **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
+  from ranked games and `/daily`, to spend in `/shop`.
 - **Server as code.** Channels, roles, permissions, AutoMod and onboarding are built from
   [`server.config.js`](server.config.js).
 

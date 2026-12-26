@@ -3,6 +3,10 @@ import { discord } from './api.js';
 
 export const START = 500;
 const DAILY = 100;
+const WIN = 75, LOSS = 25;
+
+// Gold for a finished Solo/Duo game.
+export const reward = (stats) => (stats.gameEndedInEarlySurrender ? 0 : stats.win ? WIN : LOSS);
 
 export const openWallet = (env, user) =>
   env.DB.prepare('INSERT OR IGNORE INTO wallets (discord_id, gold) VALUES (?, ?)').bind(user, START);
@@ -16,7 +20,7 @@ export async function gold(env, i) {
   return post({ flags: EPHEMERAL, embeds: [{
     title: `You have ${await balance(env, user)} gold`, color: GOLD,
     description: results.map((w, n) => `**${n + 1}.** ${mention(w.discord_id)}: ${w.gold}`).join('\n'),
-    footer: { text: 'Earn more with /daily. Spend it in /shop. Gold is just for fun and has no cash value.' },
+    footer: { text: 'Earn more with /daily and ranked Solo/Duo games. Spend it in /shop. Gold is just for fun and has no cash value.' },
   }] });
 }
 

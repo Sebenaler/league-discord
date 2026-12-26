@@ -303,6 +303,7 @@ test('live: waits for late LP, ignores other queues, and handles remakes and unl
   w.matches.NA1_9 = match(['p-u1'], { gameEndedInEarlySurrender: true });
   await minute(w);
   assert.match(w.results[1].embeds[0].title, /Remake/);
+  assert.equal(w.gold('u1'), 525); // 500 to start, 25 for the loss, nothing for the remake
   w.games['p-u1'] = game(10, ['p-u1']);
   await minute(w);
   w.db.exec('DELETE FROM members');
@@ -364,4 +365,19 @@ test('unlink removes League data; everything removes the rest', async () => {
   assert.equal(w.deleted, 1);
   await w.unlink(friend);
   assert.match(w.replies.at(-1).content, /do not have a linked account/);
+});
+
+test('ranked games pay each member once, even when two runs overlap', async () => {
+  const w = world();
+  add(w, 'u1', 'GOLD'); add(w, 'u2', 'GOLD');
+  const both = ['p-u1', 'p-u2'];
+  for (const p of both) w.games[p] = game(7, both);
+  await minute(w);
+  w.games = {};
+  w.matches.NA1_7 = match(both);
+  await Promise.all([minute(w), minute(w)]);
+  await minute(w);
+  assert.deepEqual([w.gold('u1'), w.gold('u2')], [575, 575]);
+  assert.equal(w.results.length, 1);
+  assert.match(w.results[0].embeds[0].description, /\+75 gold/);
 });
