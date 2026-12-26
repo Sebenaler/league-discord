@@ -7,6 +7,7 @@ const PER_RUN = 10;
 
 export function createMembers(ids) {
   const rankRoleIds = Object.values(ids.rankRoles);
+  const shopRoleIds = ids.shop.map((s) => s.id);
 
   // Gives the member exactly one rank role, or none if tier is undefined.
   // Returns their profile picture.
@@ -22,9 +23,35 @@ export function createMembers(ids) {
     return picture;
   }
 
-  // Deletes everything known about a member's League account.
-  const forget = (env, discordId) => env.DB.batch(['members', 'pending', 'week_start'].map((table) => env.DB
-    .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)));
+  async function removeRoles(env, discordId, unwanted) {
+    const path = `/guilds/${ids.guildId}/members/${discordId}`;
+    const { roles } = await discord(env, 'GET', path);
+    const next = roles.filter((r) => !unwanted.includes(r));
+    if (next.length < roles.length) await discord(env, 'PATCH', path, { roles: next });
+  }
+
+  // Takes a member out of every list of players in a table.
+  const removeFromPlayers = (env, table, idPath, discordId) => env.DB.prepare(`UPDATE ${table} SET players = (
+      SELECT json_group_array(${idPath ? 'json(value)' : 'value'}) FROM json_each(players) WHERE ${idPath || 'value'} != ?1)
+    WHERE EXISTS (SELECT 1 FROM json_each(players) WHERE ${idPath || 'value'} = ?1)`).bind(discordId);
+
+  // Deletes everything stored about a member's League account.
+  const forget = (env, discordId) => env.DB.batch([
+    ...['members', 'pending', 'week_start'].map((table) => env.DB
+      .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
+    removeFromPlayers(env, 'live_games', "json_extract(value, '$.id')", discordId),
+  ]);
+
+  // Deletes what is left: gold, shop roles and parties. The roles go first, because
+  // a new wallet starts with gold and could otherwise be used to buy them all.
+  async function forgetExtras(env, discordId) {
+    await removeRoles(env, discordId, shopRoleIds);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM wallets WHERE discord_id = ?').bind(discordId),
+      env.DB.prepare('DELETE FROM parties WHERE host = ?').bind(discordId),
+      removeFromPlayers(env, 'parties', '', discordId),
+    ]);
+  }
 
   async function postLeaderboard(env) {
     const [{ results: members }, { results: starts }, { results: games }] = await env.DB.batch([
@@ -92,5 +119,5 @@ export function createMembers(ids) {
     return news;
   }
 
-  return { syncRole, forget, postLeaderboard, refreshMember, refresh };
+  return { syncRole, forget, forgetExtras, postLeaderboard, refreshMember, refresh };
 }

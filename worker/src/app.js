@@ -14,8 +14,8 @@ const LIVE = '* * * * *';
 
 export function createApp(ids, champions) {
   const members = createMembers(ids);
-  const link = createLink(ids, members);
   const live = createLive(ids, champions);
+  const link = createLink(ids, members, live);
 
   async function announce(env, news) {
     const alerts = news.filter(Boolean);
@@ -98,7 +98,7 @@ export function createApp(ids, champions) {
       if (i.type === 2 && i.data.name === 'link') {
         work = () => link.startLink(env, userId, i.data.options[0].value);
       } else if (i.type === 2 && i.data.name === 'unlink') {
-        work = () => link.unlink(env, userId);
+        work = () => link.unlink(env, userId, option(i, 'everything') === true);
       } else if (i.type === 3 && i.data.custom_id === 'link:verify') {
         work = () => link.verifyLink(env, userId);
       } else {

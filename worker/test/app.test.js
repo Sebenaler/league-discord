@@ -52,7 +52,9 @@ function world() {
       return g ? Response.json(g) : new Response('', { status: 404 });
     }
     if (u.pathname.endsWith('/channels/live/messages')) { w.live.push(body); return Response.json({ id: `m${w.live.length}` }); }
-    if (u.pathname.includes('/channels/live/messages/')) { w.deleted = (w.deleted ?? 0) + 1; return new Response(null, { status: 204 }); }
+    if (u.pathname.includes('/channels/live/messages/')) {
+      if (init.method === 'PATCH') { w.edited = body; return Response.json({}); }
+      w.deleted = (w.deleted ?? 0) + 1; return new Response(null, { status: 204 }); }
     if (u.pathname.endsWith('/channels/results/messages')) { w.results.push(body); return Response.json({}); }
     if (u.pathname.includes('/webhooks/')) {
       if (w.replyFails-- > 0) return new Response('{}', { status: 404 });
@@ -79,7 +81,8 @@ function world() {
   const base = (user) => ({ guild_id: 'g', token: 't', member: { user: { id: user } } });
   w.link = (user, id = 'Faker#NA1') => w.send({ ...base(user), type: 2, data: { name: 'link', options: [{ value: id }] } });
   w.verify = (user) => w.send({ ...base(user), type: 3, data: { custom_id: 'link:verify' } });
-  w.unlink = (user) => w.send({ ...base(user), type: 2, data: { name: 'unlink' } });
+  w.unlink = (user, everything) => w.send({ ...base(user), type: 2, data: { name: 'unlink',
+    ...(everything && { options: [{ name: 'everything', value: true }] }) } });
   let n = 0;
   const act = async (user, x, staff) => (await (await w.send({ id: `i${++n}`, channel_id: 'lfg', guild_id: 'g', token: 't',
     member: { user: { id: user }, roles: [], permissions: staff ? '8192' : '0' }, ...x })).json());
@@ -325,4 +328,40 @@ test('live: the busiest minute stays under 50 calls', async () => {
   assert.equal(w.results.length, 2);
   assert.ok(w.calls <= 50, `used ${w.calls} calls`);
   console.log(`calls in the busiest minute: ${w.calls}`);
+});
+
+// Every table that still mentions a member, so a table added later is covered too.
+const tablesWith = (w, id) => w.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+  .map((t) => t.name).filter((name) => JSON.stringify(w.db.prepare(`SELECT * FROM ${name}`).all()).includes(id));
+
+test('unlink removes League data; everything removes the rest', async () => {
+  const w = world();
+  const me = 'member-one', friend = 'member-two';
+  Object.assign(w.roles, { [me]: ['mod', 'silly'], [friend]: [] });
+  add(w, me, 'GOLD'); add(w, friend, 'GOLD');
+  w.db.prepare('INSERT INTO week_start VALUES (?, 1, 1)').run(me);
+  await w.cmd(me, 'daily');
+  await w.cmd(me, 'lfg', { mode: 'ARAM' });
+  const theirs = (await w.cmd(friend, 'lfg', { mode: 'ARAM' })).data.components[0].components[0].custom_id;
+  await w.click(me, theirs);
+  const both = [`p-${me}`, `p-${friend}`];
+  for (const p of both) w.games[p] = game(5, both);
+  await minute(w);
+  w.db.prepare("INSERT INTO live_games (id, players, started_at, done) VALUES ('old', ?, 1, 1)").run(JSON.stringify([{ id: me, score: 1 }]));
+
+  await w.unlink(me);
+  assert.deepEqual(tablesWith(w, me).sort(), ['parties', 'wallets']);
+  assert.deepEqual(w.roles[me], ['mod', 'silly']);
+  assert.ok(!JSON.stringify(w.edited).includes(me) && JSON.stringify(w.edited).includes(friend));
+
+  await w.unlink(me, true);
+  assert.deepEqual(tablesWith(w, me), []);
+  assert.deepEqual(w.roles[me], ['mod']);
+  assert.deepEqual(JSON.parse(w.db.prepare('SELECT players FROM parties').get().players), [friend]);
+  assert.equal(JSON.parse(w.db.prepare("SELECT players FROM live_games WHERE id = 'NA1_5'").get().players)[0].champ, 103);
+
+  await w.unlink(friend); // the last player, so the live post goes
+  assert.equal(w.deleted, 1);
+  await w.unlink(friend);
+  assert.match(w.replies.at(-1).content, /do not have a linked account/);
 });

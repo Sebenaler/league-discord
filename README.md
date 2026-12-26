@@ -58,7 +58,8 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - Tokens live in Cloudflare secrets and a local `.env` that Git ignores.
 - Roles members can get for themselves are checked for moderator permissions during setup.
 - Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
-- `/unlink` deletes a member's stored League data.
+- `/unlink` deletes a member's stored League data. With `everything: True` it also deletes their gold,
+  shop roles and parties. Messages already posted stay in Discord.
 
 ## Project layout
 
