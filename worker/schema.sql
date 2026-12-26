@@ -40,3 +40,9 @@ CREATE TABLE IF NOT EXISTS health (
 );
 -- Members who chose to hide their live games. They are never checked or posted.
 CREATE TABLE IF NOT EXISTS hide_live (discord_id TEXT PRIMARY KEY);
+-- streak: wins in a row, or losses in a row as a negative number. wins and losses
+-- are the season totals at that point, which show whether any games were missed.
+CREATE TABLE IF NOT EXISTS streaks (
+  discord_id TEXT PRIMARY KEY, streak INTEGER NOT NULL,
+  wins INTEGER NOT NULL, losses INTEGER NOT NULL
+);
