@@ -8,7 +8,7 @@ const COOLDOWN = 20_000;
 const STARTER_ICONS = 29; // icons 0-28 are owned by every account
 
 // Proves account ownership by asking for a specific profile icon.
-export function createLink(ids, { syncRole, forget, postLeaderboard }) {
+export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboard }, { leave }) {
   async function startLink(env, userId, input) {
     const match = /^\s*([^#]{3,16}?)\s*#\s*([^#\s]{3,5})\s*$/u.exec(input);
     if (!match) return { content: 'That does not look like a Riot ID. Use the format `Name#NA1`.' };
@@ -67,12 +67,20 @@ export function createLink(ids, { syncRole, forget, postLeaderboard }) {
     return { content: `Linked! Your Solo/Duo rank is **${formatRank(rank)}**. You can change your icon back now.` };
   }
 
-  async function unlink(env, userId) {
-    const [removed] = await forget(env, userId);
-    if (!removed.meta.changes) return { content: 'You do not have a linked account.' };
-    await syncRole(env, userId, undefined);
-    await postLeaderboard(env).catch((e) => console.error(e.message));
-    return { content: 'Unlinked. Your saved League data and rank role are gone.' };
+  async function unlink(env, userId, everything) {
+    const linked = await env.DB.prepare('SELECT 1 FROM members WHERE discord_id = ?').bind(userId).first();
+    if (!linked && !everything) {
+      return { content: 'You do not have a linked account. To delete your gold and parties too, choose `everything: True`.' };
+    }
+    if (linked) {
+      await syncRole(env, userId, undefined);
+      await leave(env, userId);
+    }
+    await forget(env, userId);
+    if (everything) await forgetExtras(env, userId);
+    if (linked) await postLeaderboard(env).catch((e) => console.error(e.message));
+    const extras = everything ? ' Your gold, shop roles and parties are gone too.' : '';
+    return { content: `Done. Your stored League data and rank role are gone.${extras} Messages already posted in the server stay there.` };
   }
 
   return { startLink, verifyLink, unlink };

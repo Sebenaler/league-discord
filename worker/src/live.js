@@ -149,5 +149,22 @@ export function createLive(ids, champions) {
     return alerts;
   }
 
-  return { track, liveMessage, resultMessage };
+  // Takes a member off any live post right away, and removes the post if nobody is left.
+  async function leave(env, discordId) {
+    const { results } = await env.DB.prepare('SELECT * FROM live_games WHERE done = 0').all();
+    for (const game of results) {
+      const players = JSON.parse(game.players);
+      const left = players.filter((p) => p.id !== discordId);
+      if (left.length === players.length) continue;
+      if (!left.length) {
+        await markDone(env, game);
+        await removeLive(env, game);
+      } else if (game.message_id) {
+        await discord(env, 'PATCH', `/channels/${ids.liveChannelId}/messages/${game.message_id}`,
+          liveMessage(left, game.started_at)).catch((e) => console.error(e.message));
+      }
+    }
+  }
+
+  return { track, leave, liveMessage, resultMessage };
 }
