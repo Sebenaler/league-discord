@@ -93,6 +93,7 @@ function world() {
   w.cmd = (user, name, options = {}) => act(user, { type: 2, data: { name, options: Object.entries(options).map(([k, value]) => ({ name: k, value })) } });
   w.click = (user, custom_id, staff, values) => act(user, { type: 3, data: { custom_id, values } }, staff);
   w.gold = (user) => db.prepare('SELECT gold FROM wallets WHERE discord_id = ?').get(user)?.gold;
+  w.privacy = (user, value) => w.send({ ...base(user), type: 2, data: { name: 'privacy', options: [{ name: 'live_games', value }] } });
   w.member = () => db.prepare('SELECT * FROM members').get();
   return w;
 }
@@ -345,6 +346,8 @@ test('unlink removes League data; everything removes the rest', async () => {
   Object.assign(w.roles, { [me]: ['mod', 'silly'], [friend]: [] });
   add(w, me, 'GOLD'); add(w, friend, 'GOLD');
   w.db.prepare('INSERT INTO week_start VALUES (?, 1, 1)').run(me);
+  w.db.prepare('INSERT INTO hide_live VALUES (?)').run(me);
+  await w.privacy(me, 'show');
   await w.cmd(me, 'daily');
   await w.cmd(me, 'lfg', { mode: 'ARAM' });
   const theirs = (await w.cmd(friend, 'lfg', { mode: 'ARAM' })).data.components[0].components[0].custom_id;
@@ -436,4 +439,49 @@ test('a timer that goes silent is noticed by the other, and a lost alert is sent
   assert.match(w.staff[0].content, /not finished a run in 20 minutes/);
   await five(w);
   assert.match(w.staff[1].content, /working again/);
+});
+
+test('hidden members are not checked, posted or marked, and their duo still is', async () => {
+  const w = world();
+  Object.assign(w.roles, { me: [], duo: [] });
+  add(w, 'me', 'GOLD'); add(w, 'duo', 'GOLD');
+  const both = ['p-me', 'p-duo'];
+  for (const p of both) w.games[p] = game(7, both);
+  await minute(w);
+  await w.privacy('me', 'hide'); // in the middle of a game
+  assert.ok(!JSON.stringify(w.edited).includes('<@me>') && JSON.stringify(w.edited).includes('<@duo>'));
+  assert.ok(!/<@me>[^"]*🔴/.test(JSON.stringify(w.board)) && /<@duo>[^"]*🔴/.test(JSON.stringify(w.board)));
+  w.games = {};
+  w.matches.NA1_7 = match(both);
+  await minute(w);
+  assert.equal(w.results.length, 1);
+  assert.ok(!JSON.stringify(w.results).includes('<@me>'));
+  assert.equal(w.gold('me'), undefined);
+
+  const real = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url, init) => { asked.push(String(url)); return real(url, init); };
+  w.games['p-me'] = game(8, ['p-me']);
+  await minute(w);
+  assert.ok(asked.some((u) => u.includes('p-duo')) && !asked.some((u) => u.includes('p-me')));
+  assert.equal(w.live.length, 1);
+
+  await w.privacy('me', 'show');
+  await minute(w);
+  assert.equal(w.live.length, 2);
+  await w.privacy('me', 'hide'); // alone in the game, so the post goes
+  assert.equal(w.deleted, 2);
+  await w.unlink('me');
+  assert.deepEqual(tablesWith(w, '"me"'), []);
+});
+
+test('privacy can be set before linking', async () => {
+  const w = world();
+  await w.privacy('u1', 'hide');
+  await w.link('u1');
+  w.icon = w.db.prepare('SELECT icon FROM pending').get().icon;
+  await w.verify('u1');
+  w.games['p-new'] = game(9, ['p-new']);
+  await minute(w);
+  assert.equal(w.live.length, 0);
 });

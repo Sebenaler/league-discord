@@ -81,6 +81,9 @@ async function activate(guild, app) {
       options: [{ type: 3, name: 'riot_id', description: 'Your Riot ID, like Name#NA1', required: true, max_length: 40 }] },
     { name: 'unlink', description: 'Remove your League account and its stored data', options: [
       { type: 5, name: 'everything', description: 'Also delete your gold, shop roles and parties' }] },
+    { name: 'privacy', description: 'Choose whether the server sees your live games and results', options: [
+      { type: 3, name: 'live_games', description: 'Hidden games do not earn gold', required: true,
+        choices: [{ name: 'Show', value: 'show' }, { name: 'Hide', value: 'hide' }] }] },
     { name: 'lfg', description: 'Find players for a game', options: [
       { type: 3, name: 'mode', description: 'What are you playing?', required: true,
         choices: Object.keys(MODES).map((m) => ({ name: m, value: m })) },
