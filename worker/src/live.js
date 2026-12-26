@@ -96,7 +96,7 @@ export function createLive(ids, champions) {
 
   async function track(env, refreshMember, note) {
     const [{ results: all }, { results: open }] = await env.DB.batch([
-      env.DB.prepare('SELECT * FROM members ORDER BY live_checked_at'),
+      env.DB.prepare('SELECT * FROM members WHERE discord_id NOT IN (SELECT discord_id FROM hide_live) ORDER BY live_checked_at'),
       env.DB.prepare('SELECT * FROM live_games WHERE done = 0 ORDER BY tried_at'),
     ]);
     if (!all.length && !open.length) return [];

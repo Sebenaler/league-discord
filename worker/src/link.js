@@ -8,7 +8,7 @@ const COOLDOWN = 20_000;
 const STARTER_ICONS = 29; // icons 0-28 are owned by every account
 
 // Proves account ownership by asking for a specific profile icon.
-export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboard }, { leave }) {
+export function createLink(ids, { syncRole, removeFromLive, forget, forgetExtras, postLeaderboard }, { leave }) {
   async function startLink(env, userId, input) {
     const match = /^\s*([^#]{3,16}?)\s*#\s*([^#\s]{3,5})\s*$/u.exec(input);
     if (!match) return { content: 'That does not look like a Riot ID. Use the format `Name#NA1`.' };
@@ -34,7 +34,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
       embeds: [{
         title: 'Prove this account is yours',
         color: TEAL,
-        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank, live Solo/Duo games and results in this server. Use \`/unlink\` to stop.`,
+        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank, live Solo/Duo games and results in this server. Use \`/privacy\` to hide your games, or \`/unlink\` to stop.`,
         thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/profileicon/${icon}.png` },
         fields: [{ name: 'Account', value: riotId.replace(/([\\*_~`|])/g, '\\$1') }],
       }],
@@ -83,5 +83,18 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     return { content: `Done. Your stored League data and rank role are gone.${extras} Messages already posted in the server stay there.` };
   }
 
-  return { startLink, verifyLink, unlink };
+  async function setPrivacy(env, userId, hide) {
+    if (!hide) {
+      await env.DB.prepare('DELETE FROM hide_live WHERE discord_id = ?').bind(userId).run();
+      return { content: 'Your Solo/Duo games will be shown, starting with your next one.' };
+    }
+    await env.DB.prepare('INSERT OR IGNORE INTO hide_live VALUES (?)').bind(userId).run();
+    await leave(env, userId);
+    if ((await removeFromLive(env, userId).run()).meta.changes) {
+      await postLeaderboard(env).catch((e) => console.error(e.message)); // clears the in-game marker
+    }
+    return { content: 'Your live games and results are hidden, and the bot no longer checks for them. That also means they do not earn gold. Your rank, leaderboard place and rank alerts still show.' };
+  }
+
+  return { startLink, verifyLink, unlink, setPrivacy };
 }

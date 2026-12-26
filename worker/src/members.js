@@ -35,11 +35,14 @@ export function createMembers(ids) {
       SELECT json_group_array(${idPath ? 'json(value)' : 'value'}) FROM json_each(players) WHERE ${idPath || 'value'} != ?1)
     WHERE EXISTS (SELECT 1 FROM json_each(players) WHERE ${idPath || 'value'} = ?1)`).bind(discordId);
 
+  const removeFromLive = (env, discordId) =>
+    removeFromPlayers(env, 'live_games', "json_extract(value, '$.id')", discordId);
+
   // Deletes everything stored about a member's League account.
   const forget = (env, discordId) => env.DB.batch([
-    ...['members', 'pending', 'week_start'].map((table) => env.DB
+    ...['members', 'pending', 'week_start', 'hide_live'].map((table) => env.DB
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
-    removeFromPlayers(env, 'live_games', "json_extract(value, '$.id')", discordId),
+    removeFromLive(env, discordId),
   ]);
 
   // Deletes what is left: gold, shop roles and parties. The roles go first, because
@@ -121,5 +124,5 @@ export function createMembers(ids) {
     return news;
   }
 
-  return { syncRole, forget, forgetExtras, postLeaderboard, refreshMember, refresh };
+  return { syncRole, removeFromLive, forget, forgetExtras, postLeaderboard, refreshMember, refresh };
 }

@@ -38,3 +38,5 @@ CREATE TABLE IF NOT EXISTS health (
   job TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0,
   last_ok INTEGER NOT NULL DEFAULT 0, alerted INTEGER NOT NULL DEFAULT 0
 );
+-- Members who chose to hide their live games. They are never checked or posted.
+CREATE TABLE IF NOT EXISTS hide_live (discord_id TEXT PRIMARY KEY);
