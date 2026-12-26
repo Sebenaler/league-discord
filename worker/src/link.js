@@ -88,7 +88,11 @@ export function createLink(ids, { syncRole, removeFromLive, forget, forgetExtras
       await env.DB.prepare('DELETE FROM hide_live WHERE discord_id = ?').bind(userId).run();
       return { content: 'Your Solo/Duo games will be shown, starting with your next one.' };
     }
-    await env.DB.prepare('INSERT OR IGNORE INTO hide_live VALUES (?)').bind(userId).run();
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR IGNORE INTO hide_live VALUES (?)').bind(userId),
+      // Otherwise a later streak could give away how hidden games went.
+      env.DB.prepare('DELETE FROM streaks WHERE discord_id = ?').bind(userId),
+    ]);
     await leave(env, userId);
     if ((await removeFromLive(env, userId).run()).meta.changes) {
       await postLeaderboard(env).catch((e) => console.error(e.message)); // clears the in-game marker

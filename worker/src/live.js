@@ -2,6 +2,7 @@ import { discord, getLiveGame, getMatch } from './api.js';
 import { openWallet, reward } from './gold.js';
 import { formatRank } from './ranks.js';
 import { score } from './reports.js';
+import { nextStreak, streakAlert } from './streaks.js';
 import { GOLD, mention } from './ui.js';
 
 const SOLO_DUO = 420;
@@ -51,7 +52,7 @@ export function createLive(ids, champions) {
     && discord(env, 'DELETE', `/channels/${ids.liveChannelId}/messages/${game.message_id}`).catch((e) => console.error(e.message));
   const markDone = (env, game) => env.DB.prepare('UPDATE live_games SET done = 1 WHERE id = ? AND done = 0').bind(game.id).run();
 
-  // Pays everyone and marks the game done in one transaction, so a game can never pay twice.
+  // Pays everyone, saves streaks and marks the game done in one transaction, so a game never counts twice.
   // Returns false if another run got there first.
   async function payAndClose(env, game, rows) {
     const saved = await env.DB.batch([
@@ -60,13 +61,16 @@ export function createLive(ids, champions) {
         env.DB.prepare(`UPDATE wallets SET gold = gold + ? WHERE discord_id = ?
           AND EXISTS (SELECT 1 FROM live_games WHERE id = ? AND done = 0)`).bind(r.gold, r.id, game.id),
       ]),
+      ...rows.filter((r) => r.streak).map((r) => env.DB.prepare(`INSERT OR REPLACE INTO streaks SELECT ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM live_games WHERE id = ? AND done = 0) AND EXISTS (SELECT 1 FROM members WHERE discord_id = ?)`)
+        .bind(r.id, r.streak.streak, r.streak.wins, r.streak.losses, game.id, r.id)),
       env.DB.prepare('UPDATE live_games SET done = 1 WHERE id = ? AND done = 0').bind(game.id),
     ]);
     return saved.at(-1).meta.changes > 0;
   }
 
-  // Returns any rank alerts.
-  async function finish(env, game, match, members, refreshMember) {
+  // Returns any rank and streak alerts.
+  async function finish(env, game, match, members, streaks, refreshMember) {
     const alerts = [];
     const rows = [];
     let waiting = false;
@@ -81,7 +85,10 @@ export function createLive(ids, champions) {
       const played = rank && rank.wins + rank.losses - p.games;
       if (played === 0 && !stats.gameEndedInEarlySurrender) waiting = true;
       const lp = played === 1 && p.score !== null && rank.tier ? score(rank) - p.score : null;
-      rows.push({ id: p.id, stats, rank, lp, gold: reward(stats) });
+      // Without up-to-date totals from Riot, add this game to the last known ones.
+      const total = played > 0 ? rank : { wins: member.wins + (stats.win ? 1 : 0), losses: member.losses + (stats.win ? 0 : 1) };
+      const streak = stats.gameEndedInEarlySurrender ? null : nextStreak(streaks.get(p.id), stats.win, total);
+      rows.push({ id: p.id, stats, rank, lp, gold: reward(stats), streak });
     }
     // The match can appear before the new LP does. Give Riot a few minutes.
     if (waiting && game.tries < 3) {
@@ -89,15 +96,22 @@ export function createLive(ids, champions) {
       return alerts;
     }
     if (!await payAndClose(env, game, rows)) return alerts;
+    for (const { id, streak } of rows) {
+      if (!streak) continue;
+      const alert = streakAlert(id, streaks.get(id), streak);
+      if (alert) alerts.push(alert);
+      streaks.set(id, streak);
+    }
     if (rows.length) await discord(env, 'POST', `/channels/${ids.resultsChannelId}/messages`, resultMessage(rows, match.info));
     await removeLive(env, game);
     return alerts;
   }
 
   async function track(env, refreshMember, note) {
-    const [{ results: all }, { results: open }] = await env.DB.batch([
+    const [{ results: all }, { results: open }, { results: saved }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members WHERE discord_id NOT IN (SELECT discord_id FROM hide_live) ORDER BY live_checked_at'),
       env.DB.prepare('SELECT * FROM live_games WHERE done = 0 ORDER BY tried_at'),
+      env.DB.prepare('SELECT * FROM streaks'),
     ]);
     if (!all.length && !open.length) return [];
     const now = Date.now();
@@ -146,6 +160,7 @@ export function createLive(ids, champions) {
     }
 
     const members = new Map(all.map((m) => [m.discord_id, m]));
+    const streaks = new Map(saved.map((s) => [s.discord_id, s]));
     const alerts = [], retry = [];
     let results = 0;
     for (const game of open.filter((g) => !seen.has(g.id)).slice(0, RESULT_LOOKUPS)) {
@@ -154,7 +169,7 @@ export function createLive(ids, champions) {
         const match = await getMatch(env, game.id);
         if (match) {
           results++;
-          alerts.push(...await finish(env, game, match, members, refreshMember));
+          alerts.push(...await finish(env, game, match, members, streaks, refreshMember));
         } else if (game.started_at < now - GIVE_UP) {
           results++;
           await markDone(env, game);

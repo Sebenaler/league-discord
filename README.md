@@ -14,7 +14,8 @@ Cloudflare's free plan.
   gained this week.
 - **Live games and results.** Posts when a member starts a Solo/Duo game, then replaces it with the
   score and LP change.
-- **Alerts and a weekly recap.** Promotions, tier drops, biggest climb and most games.
+- **Alerts and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
+  games.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
   from ranked games and `/daily`, to spend in `/shop`.
 - **Server as code.** Channels, roles, permissions, AutoMod and onboarding are built from
@@ -51,6 +52,8 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
   the old rank announces a change, even when two timers overlap.
 - **LP that arrives late.** Riot can publish a match before the new LP. The bot compares games
   played and waits a few minutes rather than show a wrong number.
+- **Streaks that survive missed games.** The bot compares season totals instead of only counting games
+  it saw, and starts again if it cannot tell the order. ([`streaks.js`](worker/src/streaks.js))
 - **Noticing silence.** Cloudflare can stop a run before it reports an error, so the two frequent
   timers also check on each other. Staff are told once when something breaks and once when it is
   fixed. ([`health.js`](worker/src/health.js))

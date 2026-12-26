@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createApp } from '../src/app.js';
+import { nextStreak, streakAlert } from '../src/streaks.js';
 import { rankAlert, score } from '../src/reports.js';
 import { leaderboardMessage, TIERS, title } from '../src/ranks.js';
 
@@ -348,6 +349,7 @@ test('unlink removes League data; everything removes the rest', async () => {
   w.db.prepare('INSERT INTO week_start VALUES (?, 1, 1)').run(me);
   w.db.prepare('INSERT INTO hide_live VALUES (?)').run(me);
   await w.privacy(me, 'show');
+  w.db.prepare('INSERT INTO streaks VALUES (?, 2, 1, 1)').run(me);
   await w.cmd(me, 'daily');
   await w.cmd(me, 'lfg', { mode: 'ARAM' });
   const theirs = (await w.cmd(friend, 'lfg', { mode: 'ARAM' })).data.components[0].components[0].custom_id;
@@ -484,4 +486,47 @@ test('privacy can be set before linking', async () => {
   w.games['p-new'] = game(9, ['p-new']);
   await minute(w);
   assert.equal(w.live.length, 0);
+});
+
+test('streaks: counted from totals, including missed games', () => {
+  const at = (streak, wins, losses) => ({ streak, wins, losses });
+  assert.equal(nextStreak(undefined, true, { wins: 9, losses: 9 }).streak, 1);
+  assert.equal(nextStreak(at(2, 5, 5), true, { wins: 6, losses: 5 }).streak, 3);
+  assert.equal(nextStreak(at(2, 5, 5), true, { wins: 8, losses: 5 }).streak, 5); // two wins were missed
+  assert.equal(nextStreak(at(4, 5, 5), true, { wins: 6, losses: 6 }).streak, 1); // a loss was missed
+  assert.equal(nextStreak(at(4, 5, 5), false, { wins: 5, losses: 6 }).streak, -1);
+  assert.equal(nextStreak(at(-2, 5, 5), false, { wins: 5, losses: 6 }).streak, -3);
+  assert.equal(nextStreak(at(6, 50, 50), true, { wins: 1, losses: 0 }).streak, 1); // new season
+  const told = (from, to) => streakAlert('u', from && at(from, 0, 0), at(to, 0, 0));
+  assert.match(told(2, 3), /won \*\*3 in a row/);
+  assert.match(told(-4, -5), /lost \*\*5 in a row/);
+  assert.match(told(2, 4), /won \*\*4/); // passed 3 while a game was missed
+  assert.match(told(-9, 3), /won \*\*3/);
+  for (const [from, to] of [[undefined, 1], [3, 4], [5, 6], [10, 11], [8, -1]]) assert.equal(told(from, to), null);
+  assert.ok(told(14, 15));
+});
+
+test('streaks: announced once in chat, skipped for remakes, and forgotten when hidden', async () => {
+  const w = world();
+  add(w, 'u1', 'GOLD');
+  w.db.exec("UPDATE members SET division = 'II', wins = 6, losses = 4");
+  const play = async (id, extra) => {
+    w.games['p-u1'] = game(id, ['p-u1']);
+    await minute(w);
+    w.games = {};
+    if (!extra?.gameEndedInEarlySurrender) w.record = [w.record[0] + 1, w.record[1]];
+    w.matches[`NA1_${id}`] = match(['p-u1'], extra);
+    await Promise.all([minute(w), minute(w)]);
+  };
+  const streak = () => w.db.prepare('SELECT streak FROM streaks').get()?.streak;
+  await play(1); await play(2);
+  await play(3, { gameEndedInEarlySurrender: true });
+  assert.equal(streak(), 2);
+  assert.equal(w.chat.length, 0);
+  await play(4); await play(5);
+  assert.equal(streak(), 4);
+  assert.equal(w.chat.length, 1);
+  assert.match(w.chat[0].content, /3 in a row/);
+  await w.privacy('u1', 'hide');
+  assert.equal(streak(), undefined);
 });
