@@ -1,0 +1,96 @@
+import { discord, getAccount, getSoloRank } from './api.js';
+import { leaderboardMessage, title } from './ranks.js';
+import { rankAlert, score } from './reports.js';
+
+// The free plan allows 50 outgoing calls per run. A member needs at most 4.
+const PER_RUN = 10;
+
+export function createMembers(ids) {
+  const rankRoleIds = Object.values(ids.rankRoles);
+
+  // Gives the member exactly one rank role, or none if tier is undefined.
+  // Returns their profile picture.
+  async function syncRole(env, discordId, tier) {
+    const path = `/guilds/${ids.guildId}/members/${discordId}`;
+    const { roles, avatar, user } = await discord(env, 'GET', path);
+    const picture = avatar ? `https://cdn.discordapp.com/guilds/${ids.guildId}/users/${discordId}/avatars/${avatar}.png?size=128`
+      : user?.avatar ? `https://cdn.discordapp.com/avatars/${discordId}/${user.avatar}.png?size=128` : null;
+    const wanted = tier === undefined ? [] : [ids.rankRoles[title(tier)]];
+    const next = [...roles.filter((r) => !rankRoleIds.includes(r)), ...wanted];
+    if (next.length === roles.length && next.every((r) => roles.includes(r))) return picture;
+    await discord(env, 'PATCH', path, { roles: next });
+    return picture;
+  }
+
+  // Deletes everything known about a member's League account.
+  const forget = (env, discordId) => env.DB.batch(['members', 'pending', 'week_start'].map((table) => env.DB
+    .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)));
+
+  async function postLeaderboard(env) {
+    const [{ results: members }, { results: starts }, { results: games }] = await env.DB.batch([
+      env.DB.prepare('SELECT * FROM members'),
+      env.DB.prepare('SELECT * FROM week_start WHERE score IS NOT NULL'),
+      env.DB.prepare('SELECT players FROM live_games WHERE done = 0'),
+    ]);
+    const start = new Map(starts.map((w) => [w.discord_id, w.score]));
+    const gains = new Map(members.filter((m) => m.tier && start.has(m.discord_id))
+      .map((m) => [m.discord_id, score(m) - start.get(m.discord_id)]));
+    const playing = new Set(games.flatMap((g) => JSON.parse(g.players).map((p) => p.id)));
+    await discord(env, 'PATCH',
+      `/channels/${ids.leaderboardChannelId}/messages/${ids.leaderboardMessageId}`,
+      leaderboardMessage(members, { crests: ids.crests, gains, playing }));
+  }
+
+  // Returns { rank, alert }, or null if there is nothing to report.
+  async function refreshMember(env, m) {
+    let rank;
+    try {
+      rank = await getSoloRank(env, m.puuid);
+    } catch (e) {
+      // Riot encrypts player IDs per API key, so a new key makes old ones invalid.
+      if (e.service !== 'Riot' || e.status !== 400) throw e;
+      const [name, tag] = m.riot_id.split('#');
+      const { puuid } = await getAccount(env, name, tag);
+      await env.DB.prepare('UPDATE members SET puuid = ? WHERE discord_id = ?').bind(puuid, m.discord_id).run();
+      return null;
+    }
+    let { avatar } = m;
+    try {
+      avatar = await syncRole(env, m.discord_id, rank.tier);
+    } catch (e) {
+      if (e.service === 'Discord' && e.status === 404) {
+        await forget(env, m.discord_id); // left the server
+        return null;
+      }
+      console.error(e.message); // still save the rank
+    }
+    // Two refreshes can overlap. Only the one that sees the old rank announces the change.
+    const { meta } = await env.DB.prepare(`UPDATE members SET tier=?, division=?, lp=?, wins=?, losses=?, avatar=?
+      WHERE discord_id=? AND puuid=? AND tier IS ? AND division IS ?`)
+      .bind(rank.tier, rank.division, rank.lp, rank.wins, rank.losses, avatar, m.discord_id, m.puuid, m.tier, m.division).run();
+    return { rank, alert: meta.changes ? rankAlert(m, rank) : null };
+  }
+
+  // Updates the members who have waited longest. Returns any rank alerts.
+  async function refresh(env) {
+    const { results } = await env.DB.prepare('SELECT * FROM members ORDER BY checked_at LIMIT ?').bind(PER_RUN).all();
+    if (results.length) {
+      // Marked first, so one broken account cannot block the queue.
+      await env.DB.batch(results.map((m) => env.DB
+        .prepare('UPDATE members SET checked_at = ? WHERE discord_id = ?').bind(Date.now(), m.discord_id)));
+    }
+    const news = [];
+    for (const m of results) {
+      try {
+        news.push((await refreshMember(env, m))?.alert);
+      } catch (e) {
+        console.error(e.message);
+        if ([401, 403, 429].includes(e.status) && e.service === 'Riot') break; // bad key or rate limit
+      }
+    }
+    await postLeaderboard(env);
+    return news;
+  }
+
+  return { syncRole, forget, postLeaderboard, refreshMember, refresh };
+}

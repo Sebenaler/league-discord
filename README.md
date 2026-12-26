@@ -1,0 +1,114 @@
+# League Discord
+
+[![Test](https://github.com/Sebenaler/league-discord/actions/workflows/test.yml/badge.svg)](https://github.com/Sebenaler/league-discord/actions/workflows/test.yml)
+
+A League of Legends Discord server defined in code, with a bot that tracks its members' ranked
+Solo/Duo climb. The bot is a Cloudflare Worker, so there is no server to run and it fits in
+Cloudflare's free plan.
+
+## What it does
+
+- **Verified ranks.** `/link` proves you own a Riot account by asking you to switch to a specific
+  profile icon. Your rank role then follows your real rank.
+- **Leaderboard.** One message that redraws itself with a podium, rank crests, win rates and LP
+  gained this week.
+- **Live games and results.** Posts when a member starts a Solo/Duo game, then replaces it with the
+  score and LP change.
+- **Alerts and a weekly recap.** Promotions, tier drops, biggest climb and most games.
+- **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold with
+  `/daily`, `/gold` and `/shop`.
+- **Server as code.** Channels, roles, permissions, AutoMod and onboarding are built from
+  [`server.config.js`](server.config.js).
+
+## How it works
+
+```mermaid
+flowchart LR
+  M[Members] <--> D[Discord]
+  D -- signed commands --> W[Cloudflare Worker]
+  T[Timers] --> W
+  W -- messages, roles --> D
+  W <--> R[Riot API]
+  W <--> DB[(D1 database)]
+```
+
+The bot has no always-on connection. It wakes for a command or a timer, then stops.
+
+| Timer | Work |
+|---|---|
+| Every minute | Check 12 members for live games and post finished results |
+| Every 5 minutes | Refresh 10 members' ranks and roles, then redraw the leaderboard |
+| Mondays, 18:00 UTC | Post the weekly recap |
+
+### Problems worth a look
+
+- **Staying within 50 outgoing calls per run.** That is the free plan's limit, so members are
+  checked in rotation, longest wait first. Tests simulate the busiest run and fail if it goes over.
+  ([`live.js`](worker/src/live.js), [`members.js`](worker/src/members.js))
+- **Two people clicking at once.** A party is saved only if nobody changed it in the meantime;
+  otherwise the click is tried again on the new version. ([`party.js`](worker/src/party.js))
+- **Never announcing twice.** A game is recorded before it is posted, and only the refresh that saw
+  the old rank announces a change, even when two timers overlap.
+- **LP that arrives late.** Riot can publish a match before the new LP. The bot compares games
+  played and waits a few minutes rather than show a wrong number.
+
+### Security
+
+- Every request must carry a valid, recent Discord signature. ([`verify.js`](worker/src/verify.js))
+- Tokens live in Cloudflare secrets and a local `.env` that Git ignores.
+- Roles members can get for themselves are checked for moderator permissions during setup.
+- Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
+- `/unlink` deletes a member's stored League data.
+
+## Project layout
+
+| Path | Purpose |
+|---|---|
+| `server.config.js` | The server's design: channels, roles, rules and shop |
+| `scripts/setup.js` | Builds the server from the design. Safe to run again |
+| `scripts/connect.js` | Links the Worker to Discord |
+| `worker/` | The bot and its database schema |
+| `test/`, `worker/test/` | Tests, run against fake Discord and Riot APIs and a real SQLite database |
+
+Run the tests with `npm ci` and `npm test`. They need no accounts or keys.
+
+## Set up your own
+
+You need Node 22.19 or newer, a free Cloudflare account and a Riot API key.
+
+**Create the bot**
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an
+   application. Under **Bot**, reset and copy the token.
+2. Invite it with this link, using your Application ID in place of `APP_ID`:
+
+   `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=1220039371958`
+
+3. Run `npm ci` and `cp .env.example .env`, then fill in `.env`.
+
+**Build the server**
+
+4. Run `npm run preview` to see the layout, then `npm run setup`.
+5. In Discord, turn on Community in Server Settings, then run `npm run setup` again.
+
+**Deploy the bot**
+
+6. Run `cp worker/wrangler.example.jsonc worker/wrangler.jsonc` and `npx wrangler login`.
+7. Run `npx wrangler d1 create league-leaderboard` and paste the database ID it prints into
+   `worker/wrangler.jsonc`.
+8. Run `npm run prepare-worker` and `npm run deploy`.
+9. From `worker/`, run `npx wrangler d1 execute league-leaderboard --remote --file schema.sql`,
+   `npx wrangler secret put DISCORD_TOKEN` and `npx wrangler secret put RIOT_API_KEY`.
+10. Run `npm run activate -- https://YOUR-WORKER-URL`.
+
+Setup never deletes anything. It does change three server-wide settings: members cannot ping
+@everyone, verification is at least Medium, and notifications default to mentions only. It is set up
+for NA; other regions need the two hosts in [`api.js`](worker/src/api.js) changed.
+
+## License and legal
+
+The code is under the [MIT License](LICENSE).
+
+This project isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or
+anyone officially involved in producing or managing Riot Games properties. Riot Games, and all
+associated properties are trademarks or registered trademarks of Riot Games, Inc.

@@ -1,0 +1,79 @@
+import { getAccount, getSoloRank, getSummoner } from './api.js';
+import { formatRank } from './ranks.js';
+import { weekStart } from './reports.js';
+import { button, GREEN, row, TEAL } from './ui.js';
+
+const LINK_MINUTES = 15;
+const COOLDOWN = 20_000;
+const STARTER_ICONS = 29; // icons 0-28 are owned by every account
+
+// Proves account ownership by asking for a specific profile icon.
+export function createLink(ids, { syncRole, forget, postLeaderboard }) {
+  async function startLink(env, userId, input) {
+    const match = /^\s*([^#]{3,16}?)\s*#\s*([^#\s]{3,5})\s*$/u.exec(input);
+    if (!match) return { content: 'That does not look like a Riot ID. Use the format `Name#NA1`.' };
+    // expires_at is a fixed time after the last request, so it doubles as a cooldown.
+    const last = await env.DB.prepare('SELECT expires_at FROM pending WHERE discord_id = ?').bind(userId).first();
+    if (last && last.expires_at - LINK_MINUTES * 60_000 > Date.now() - COOLDOWN) {
+      return { content: 'You just did that. Wait a few seconds and try again.' };
+    }
+    let account, summoner;
+    try {
+      account = await getAccount(env, match[1], match[2]);
+      summoner = await getSummoner(env, account.puuid);
+    } catch (e) {
+      if (e.status === 404) return { content: 'No NA League account has that Riot ID. Check the spelling and the tag.' };
+      throw e;
+    }
+    let icon = Math.floor(Math.random() * (STARTER_ICONS - 1));
+    if (icon >= summoner.profileIconId) icon++; // never the one already in use
+    const riotId = `${account.gameName}#${account.tagLine}`;
+    await env.DB.prepare('INSERT OR REPLACE INTO pending VALUES (?, ?, ?, ?, ?)')
+      .bind(userId, account.puuid, riotId, icon, Date.now() + LINK_MINUTES * 60_000).run();
+    return {
+      embeds: [{
+        title: 'Prove this account is yours',
+        color: TEAL,
+        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank, live Solo/Duo games and results in this server. Use \`/unlink\` to stop.`,
+        thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/profileicon/${icon}.png` },
+        fields: [{ name: 'Account', value: riotId.replace(/([\\*_~`|])/g, '\\$1') }],
+      }],
+      components: [row(button('link:verify', 'Verify', GREEN))],
+    };
+  }
+
+  async function verifyLink(env, userId) {
+    const p = await env.DB.prepare('SELECT * FROM pending WHERE discord_id = ?').bind(userId).first();
+    if (!p || p.expires_at < Date.now()) return { content: 'This link request expired. Use `/link` again.' };
+    const { profileIconId } = await getSummoner(env, p.puuid);
+    if (profileIconId !== p.icon) {
+      return { content: 'Your icon has not changed yet. Riot can take a minute to update, so wait a moment and press **Verify** again.' };
+    }
+    const rank = await getSoloRank(env, p.puuid);
+    const old = await env.DB.prepare('SELECT discord_id FROM members WHERE puuid = ? AND discord_id != ?')
+      .bind(p.puuid, userId).first();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM members WHERE puuid = ? OR discord_id = ?').bind(p.puuid, userId),
+      env.DB.prepare('INSERT INTO members (discord_id, puuid, riot_id, tier, division, lp, wins, losses, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(userId, p.puuid, p.riot_id,
+        rank.tier, rank.division, rank.lp, rank.wins, rank.losses, Date.now()),
+      env.DB.prepare('DELETE FROM pending WHERE discord_id = ?').bind(userId),
+      env.DB.prepare('DELETE FROM week_start WHERE discord_id = ?').bind(userId),
+      weekStart(env, userId, rank),
+    ]);
+    if (old) await syncRole(env, old.discord_id, undefined).catch((e) => console.error(e.message));
+    const avatar = await syncRole(env, userId, rank.tier);
+    await env.DB.prepare('UPDATE members SET avatar = ? WHERE discord_id = ?').bind(avatar, userId).run();
+    await postLeaderboard(env).catch((e) => console.error(e.message));
+    return { content: `Linked! Your Solo/Duo rank is **${formatRank(rank)}**. You can change your icon back now.` };
+  }
+
+  async function unlink(env, userId) {
+    const [removed] = await forget(env, userId);
+    if (!removed.meta.changes) return { content: 'You do not have a linked account.' };
+    await syncRole(env, userId, undefined);
+    await postLeaderboard(env).catch((e) => console.error(e.message));
+    return { content: 'Unlinked. Your saved League data and rank role are gone.' };
+  }
+
+  return { startLink, verifyLink, unlink };
+}

@@ -1,0 +1,14 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.dev.vars*
+
+# Made by setup, specific to one server
+worker/wrangler.jsonc
+worker/src/ids.json
+worker/src/champions.json
+
+node_modules/
+.wrangler/
+.DS_Store

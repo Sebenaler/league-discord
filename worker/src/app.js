@@ -1,0 +1,119 @@
+import { ApiError, discord } from './api.js';
+import { buy, daily, gold, shop } from './gold.js';
+import { createLink } from './link.js';
+import { createLive } from './live.js';
+import { createMembers } from './members.js';
+import { lfg, partyButton } from './party.js';
+import { weeklyRecap } from './reports.js';
+import { EPHEMERAL, GOLD, option, pick, post } from './ui.js';
+import { isFromDiscord } from './verify.js';
+
+// These must match the cron triggers in wrangler.jsonc. Any other one refreshes ranks.
+const WEEKLY = '0 18 * * MON';
+const LIVE = '* * * * *';
+
+export function createApp(ids, champions) {
+  const members = createMembers(ids);
+  const link = createLink(ids, members);
+  const live = createLive(ids, champions);
+
+  async function announce(env, news) {
+    const alerts = news.filter(Boolean);
+    if (alerts.length) await say(env, { content: alerts.join('\n'), allowed_mentions: { parse: [] } });
+  }
+
+  const say = (env, message) => discord(env, 'POST', `/channels/${ids.chatChannelId}/messages`, message);
+
+  async function scheduled(event, env) {
+    if (event.cron === WEEKLY) {
+      const { message, startNewWeek } = await weeklyRecap(env);
+      if (message) await say(env, message);
+      await startNewWeek();
+    } else if (event.cron === LIVE) await announce(env, await live.track(env, members.refreshMember));
+    else await announce(env, await members.refresh(env));
+  }
+
+  function champ(i) {
+    const wanted = option(i, 'class');
+    const c = pick(wanted ? champions.filter((x) => x.tags.includes(wanted)) : champions);
+    return post({ embeds: [{ title: `${c.name}, ${c.title}`, description: c.tags.join(' / '), color: GOLD,
+      thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/champion/${c.id}.png` } }] });
+  }
+
+  // Everything that can answer straight away, without waiting for Riot.
+  function quick(env, i, later) {
+    if (i.type === 3) {
+      const kind = i.data.custom_id.split(':')[0];
+      if (kind === 'lfg') return partyButton(env, i, ids, later);
+      if (kind === 'shop') return buy(env, i, ids);
+      return null;
+    }
+    if (i.type !== 2) return null;
+    const commands = { lfg, gold, daily, shop, champ: () => champ(i) };
+    return Object.hasOwn(commands, i.data.name) ? commands[i.data.name](env, i, ids) : null;
+  }
+
+  async function finish(env, interaction, work) {
+    let reply;
+    try {
+      reply = await work();
+    } catch (e) {
+      console.error(e instanceof ApiError ? e.message : e);
+      const riot = e.service === 'Riot';
+      reply = { content: riot && [401, 403].includes(e.status)
+        ? 'The Riot API key needs renewing. Please tell an admin.'
+        : riot ? 'Riot is not responding right now. Try again in a couple of minutes.'
+          : 'Something went wrong. Please try again.' };
+    }
+    // Fills in the "thinking" message.
+    await followUp(env, interaction, 'PATCH', '/messages/@original', { ...reply, allowed_mentions: { parse: [] } });
+  }
+
+  // Discord may not have registered our first answer yet, so try again.
+  async function followUp(env, interaction, method, path, body) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await discord(env, method, `/webhooks/${ids.appId}/${interaction.token}${path}`, body);
+        return;
+      } catch (e) {
+        console.error(`reply attempt ${attempt}: ${e.message}`);
+        if (attempt === 3) return;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+  }
+
+  return {
+    async fetch(request, env, ctx) {
+      if (request.method !== 'POST') return new Response('League leaderboard is running.');
+      const body = await request.text();
+      if (!await isFromDiscord(request, body, ids.publicKey)) return new Response('Bad signature', { status: 401 });
+      const i = JSON.parse(body);
+      if (i.type === 1) return Response.json({ type: 1 });
+
+      const answer = (content) => Response.json({ type: 4, data: { content, flags: EPHEMERAL } });
+      if (i.guild_id !== ids.guildId) return answer('This only works in the League server.');
+      const userId = i.member.user.id;
+      let work;
+      if (i.type === 2 && i.data.name === 'link') {
+        work = () => link.startLink(env, userId, i.data.options[0].value);
+      } else if (i.type === 2 && i.data.name === 'unlink') {
+        work = () => link.unlink(env, userId);
+      } else if (i.type === 3 && i.data.custom_id === 'link:verify') {
+        work = () => link.verifyLink(env, userId);
+      } else {
+        try {
+          const later = (message) => ctx.waitUntil(followUp(env, i, 'POST', '', message));
+          return await quick(env, i, later) ?? answer('That is not available.');
+        } catch (e) {
+          console.error(e);
+          return answer('Something went wrong. Please try again.');
+        }
+      }
+      // Discord wants an answer within 3 seconds, so reply "thinking" and follow up.
+      ctx.waitUntil(finish(env, i, work));
+      return Response.json({ type: 5, data: { flags: EPHEMERAL } });
+    },
+    scheduled,
+  };
+}

@@ -1,0 +1,35 @@
+CREATE TABLE IF NOT EXISTS members (
+  discord_id TEXT PRIMARY KEY,
+  puuid TEXT NOT NULL UNIQUE,
+  riot_id TEXT NOT NULL,
+  tier TEXT, division TEXT,
+  lp INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  losses INTEGER NOT NULL DEFAULT 0,
+  checked_at INTEGER NOT NULL DEFAULT 0,
+  live_checked_at INTEGER NOT NULL DEFAULT 0,
+  avatar TEXT
+);
+CREATE TABLE IF NOT EXISTS pending (
+  discord_id TEXT PRIMARY KEY,
+  puuid TEXT NOT NULL,
+  riot_id TEXT NOT NULL,
+  icon INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+-- Weekly recap: where everyone stood when the week began.
+CREATE TABLE IF NOT EXISTS week_start (
+  discord_id TEXT PRIMARY KEY, score INTEGER, games INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS parties (
+  id TEXT PRIMARY KEY, host TEXT NOT NULL, mode TEXT NOT NULL, note TEXT,
+  players TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wallets (
+  discord_id TEXT PRIMARY KEY, gold INTEGER NOT NULL DEFAULT 500, daily TEXT
+);
+CREATE TABLE IF NOT EXISTS live_games (
+  id TEXT PRIMARY KEY, players TEXT NOT NULL, message_id TEXT,
+  started_at INTEGER NOT NULL, tried_at INTEGER NOT NULL DEFAULT 0,
+  tries INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0
+);

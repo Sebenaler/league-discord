@@ -1,0 +1,123 @@
+// Connects the leaderboard Worker to Discord. Safe to run again.
+//   npm run prepare-worker             uploads crests, posts the board, writes worker/src/ids.json
+//   npm run activate -- <url>          registers commands and points Discord at the Worker
+import { writeFile } from 'node:fs/promises';
+import { ChannelType, Client, GatewayIntentBits, MessageFlags, Routes } from 'discord.js';
+import * as config from '../server.config.js';
+import { isSafeRole, onboardingMessage } from './lib.js';
+import { publicChannels } from './setup.js';
+import { MODES } from '../worker/src/party.js';
+import { leaderboardMessage, TIERS } from '../worker/src/ranks.js';
+
+const CRESTS = 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/images';
+const [step, url] = process.argv.slice(2);
+const { DISCORD_TOKEN, GUILD_ID } = process.env;
+
+async function prepare(guild, app) {
+  const me = await guild.members.fetchMe();
+  const rankRoles = {};
+  for (const { name } of config.ranks) {
+    const role = guild.roles.cache.find((r) => r.name === name && !r.managed);
+    if (!role) throw new Error(`Role "${name}" is missing. Run setup first.`);
+    if (!isSafeRole(role)) throw new Error(`Role "${name}" has moderator permissions. Remove them first.`);
+    if (!role.editable) throw new Error(`The bot's role must be above "${name}" in Server Settings > Roles.`);
+    rankRoles[name] = role.id;
+  }
+  const shop = config.shop.map(({ name, price }) => {
+    const role = guild.roles.cache.find((r) => r.name === name && !r.managed);
+    if (!role || !isSafeRole(role) || !role.editable) throw new Error(`Shop role "${name}" is missing or unsafe. Run setup first.`);
+    return { name, price, id: role.id };
+  });
+  const textId = (name) => {
+    const c = guild.channels.cache.find((x) => x.name === name && x.type === ChannelType.GuildText);
+    if (!c) throw new Error(`Channel "${name}" is missing. Run setup first.`);
+    return c.id;
+  };
+  const channel = guild.channels.cache.get(textId('leaderboard'));
+  // Rank crests become the bot's own emojis, so it can use them in messages.
+  const emojis = await guild.client.application.emojis.fetch();
+  const crests = {};
+  for (const tier of TIERS) {
+    const name = `rank_${tier.toLowerCase()}`;
+    let emoji = emojis.find((e) => e.name === name);
+    if (!emoji) {
+      const res = await fetch(`${CRESTS}/${tier.toLowerCase()}.png`);
+      if (!res.ok) throw new Error(`Could not download the ${tier} crest (${res.status})`);
+      emoji = await guild.client.application.emojis.create({ name, attachment: Buffer.from(await res.arrayBuffer()) });
+      console.log(`+ emoji ${name}`);
+    }
+    crests[tier] = `<:${name}:${emoji.id}>`;
+  }
+  const mine = (await channel.messages.fetch({ limit: 50 })).filter((m) => m.author.id === me.id);
+  let message = mine.find((m) => m.flags.has(MessageFlags.IsComponentsV2));
+  if (!message) {
+    message = await guild.client.rest.post(Routes.channelMessages(channel.id), { body: leaderboardMessage([], { crests }) });
+    for (const old of mine.values()) await old.delete(); // the bot's earlier, plainer board
+    console.log('+ new leaderboard message');
+  }
+  const { verify_key: publicKey } = await guild.client.rest.get('/applications/@me');
+  const [ddragon] = await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();
+  const champs = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ddragon}/data/en_US/champion.json`)).json();
+  await writeFile(new URL('../worker/src/champions.json', import.meta.url), `${JSON.stringify(
+    Object.values(champs.data).map(({ key, id, name, title, tags }) => ({ key: Number(key), id, name, title, tags })))}\n`);
+  await writeFile(new URL('../worker/src/ids.json', import.meta.url), `${JSON.stringify({
+    guildId: guild.id, appId: app.id, publicKey,
+    leaderboardChannelId: channel.id, leaderboardMessageId: message.id, ddragon, rankRoles, shop, crests,
+    liveChannelId: textId('live-games'), resultsChannelId: textId('match-results'),
+    chatChannelId: textId(config.chatChannel), lfgChannelId: textId(config.lfgChannel),
+    queuePingId: guild.roles.cache.find((r) => r.name === config.lfgRole.name).id,
+  }, null, 2)}\n`);
+  console.log('+ worker/src/ids.json');
+}
+
+async function activate(guild, app) {
+  if (!url?.startsWith('https://')) throw new Error('Give the Worker URL, starting with https://');
+  // Discord calls the URL to check it before accepting it.
+  await app.edit({ interactionsEndpointURL: url });
+  console.log('+ Discord now sends commands to the Worker');
+  await guild.commands.set([
+    { name: 'link', description: 'Link your League account and join the leaderboard',
+      options: [{ type: 3, name: 'riot_id', description: 'Your Riot ID, like Name#NA1', required: true, max_length: 40 }] },
+    { name: 'unlink', description: 'Remove your League account and saved data' },
+    { name: 'lfg', description: 'Find players for a game', options: [
+      { type: 3, name: 'mode', description: 'What are you playing?', required: true,
+        choices: Object.keys(MODES).map((m) => ({ name: m, value: m })) },
+      { type: 3, name: 'note', description: 'For example: Gold+, need a support', max_length: 200 }] },
+    { name: 'gold', description: 'Your gold and the richest members' },
+    { name: 'daily', description: 'Claim your free daily gold' },
+    { name: 'shop', description: 'Spend gold on silly roles' },
+    { name: 'champ', description: 'Get a random champion to play', options: [
+      { type: 3, name: 'class', description: 'Limit to one class',
+        choices: ['Assassin', 'Fighter', 'Mage', 'Marksman', 'Support', 'Tank'].map((c) => ({ name: c, value: c })) }] },
+  ]);
+  console.log('+ commands');
+  // Ranks now come from Riot, so members no longer choose their own.
+  const onboarding = await guild.fetchOnboarding();
+  const rankIds = new Set(config.ranks.map((r) => guild.roles.cache.find((x) => x.name === r.name)?.id));
+  const givesRank = (p) => p.options.some((o) => o.roles.some((r) => rankIds.has(r.id)));
+  const keep = onboarding.prompts.filter((p) => !givesRank(p));
+  const edit = { defaultChannels: [...new Set([...onboarding.defaultChannels.keys(), ...publicChannels(guild)])] };
+  if (keep.size < onboarding.prompts.size) edit.prompts = keep;
+  await guild.editOnboarding(edit);
+  console.log('+ rank question removed from the role picker');
+  const picker = guild.channels.cache.find((c) => c.name === config.rolesChannel);
+  const post = (await picker?.messages.fetch({ limit: 50 }))?.find((m) => m.author.id === guild.client.user.id);
+  await post?.edit(onboardingMessage());
+}
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+try {
+  const run = { prepare, activate }[step];
+  if (!run) throw new Error('Use: connect.js prepare | connect.js activate <url>');
+  const ready = new Promise((resolve) => client.once('clientReady', resolve));
+  await client.login(DISCORD_TOKEN);
+  await ready;
+  const guild = await client.guilds.fetch(GUILD_ID);
+  await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+  await run(guild, await client.application.fetch());
+} catch (e) {
+  console.error(`Failed: ${e.message}`);
+  process.exitCode = 1;
+} finally {
+  await client.destroy();
+}

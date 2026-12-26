@@ -1,0 +1,18 @@
+{
+  "name": "league-discord",
+  "version": "1.0.0",
+  "description": "A League of Legends Discord server defined in code, with a serverless bot for ranked leaderboards and live games",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "preview": "node scripts/setup.js --preview",
+    "setup": "node --env-file=.env scripts/setup.js",
+    "prepare-worker": "node --env-file=.env scripts/connect.js prepare",
+    "deploy": "wrangler deploy --config worker/wrangler.jsonc",
+    "activate": "node --env-file=.env scripts/connect.js activate",
+    "test": "node --test"
+  },
+  "dependencies": { "discord.js": "^14.29.0" },
+  "devDependencies": { "wrangler": "^4.177.0" }
+}

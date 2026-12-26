@@ -1,0 +1,153 @@
+import { discord, getLiveGame, getMatch } from './api.js';
+import { formatRank } from './ranks.js';
+import { score } from './reports.js';
+import { GOLD, mention } from './ui.js';
+
+const SOLO_DUO = 420;
+// Caps that keep the busiest minute under the free plan's 50 outgoing calls.
+const CHECKS = 12, NEW_GAMES = 4, RESULT_LOOKUPS = 4, RESULTS = 2, REFRESHES = 2;
+const GIVE_UP = 3 * 3600_000;
+const GREEN = 0x2bac76, RED = 0xcd4545;
+
+export function createLive(ids, champions) {
+  const byKey = new Map(champions.map((c) => [c.key, c]));
+  const icon = (key) => (byKey.has(key)
+    ? { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/champion/${byKey.get(key).id}.png` } : undefined);
+  const champ = (key) => byKey.get(key)?.name ?? 'a new champion';
+
+  function liveMessage(players, startedAt) {
+    return { allowed_mentions: { parse: [] }, embeds: [{
+      title: '🔴 LIVE: Ranked Solo/Duo', color: RED, thumbnail: icon(players[0].champ),
+      description: `${players.map((p) => `${mention(p.id)} as **${champ(p.champ)}** (${p.team === 100 ? 'Blue' : 'Red'} Side)`).join('\n')}\n\nStarted <t:${Math.floor(startedAt / 1000)}:R>`,
+    }] };
+  }
+
+  function resultMessage(rows, info) {
+    const remake = rows[0].stats.gameEndedInEarlySurrender;
+    const wins = rows.filter((r) => r.stats.win).length;
+    const split = wins > 0 && wins < rows.length;
+    const title = remake ? '⚪ Remake' : split ? '⚔️ Friends on opposite teams' : wins ? '🟢 VICTORY' : '🔴 DEFEAT';
+    const lines = rows.map(({ id, stats: s, lp, rank }) => {
+      const cs = s.totalMinionsKilled + s.neutralMinionsKilled;
+      const gain = lp === null || remake ? '' : ` · **${lp >= 0 ? '+' : ''}${lp} LP**`;
+      return [
+        `${split ? (s.win ? '🟢 ' : '🔴 ') : ''}${mention(id)} as **${champ(s.championId)}**`,
+        `**${s.kills}/${s.deaths}/${s.assists}** · ${cs} CS${gain}`,
+        rank ? `Now ${formatRank(rank)}` : '',
+        s.pentaKills ? '🔥 **PENTAKILL!**' : '',
+      ].filter(Boolean).join('\n');
+    });
+    const time = `${Math.floor(info.gameDuration / 60)}:${String(info.gameDuration % 60).padStart(2, '0')}`;
+    return { allowed_mentions: { parse: [] }, embeds: [{
+      title, color: remake || split ? GOLD : wins ? GREEN : RED, thumbnail: icon(rows[0].stats.championId),
+      description: lines.join('\n\n'), footer: { text: `Ranked Solo/Duo · ${time}` },
+      timestamp: new Date(info.gameEndTimestamp ?? Date.now()).toISOString(),
+    }] };
+  }
+
+  const removeLive = (env, game) => game.message_id
+    && discord(env, 'DELETE', `/channels/${ids.liveChannelId}/messages/${game.message_id}`).catch((e) => console.error(e.message));
+  const markDone = (env, game) => env.DB.prepare('UPDATE live_games SET done = 1 WHERE id = ? AND done = 0').bind(game.id).run();
+
+  // Returns any rank alerts.
+  async function finish(env, game, match, members, refreshMember) {
+    const alerts = [];
+    const rows = [];
+    let waiting = false;
+    for (const p of JSON.parse(game.players)) {
+      const member = members.get(p.id);
+      const stats = member && match.info.participants.find((x) => x.puuid === member.puuid);
+      if (!stats) continue; // unlinked during the game
+      const fresh = rows.length < REFRESHES
+        ? await refreshMember(env, member).catch((e) => console.error(e.message)) : null;
+      if (fresh?.alert) alerts.push(fresh.alert);
+      const rank = fresh?.rank ?? null;
+      const played = rank && rank.wins + rank.losses - p.games;
+      if (played === 0 && !stats.gameEndedInEarlySurrender) waiting = true;
+      const lp = played === 1 && p.score !== null && rank.tier ? score(rank) - p.score : null;
+      rows.push({ id: p.id, stats, rank, lp });
+    }
+    // The match can appear before the new LP does. Give Riot a few minutes.
+    if (waiting && game.tries < 3) {
+      await env.DB.prepare('UPDATE live_games SET tries = tries + 1, tried_at = ? WHERE id = ?').bind(Date.now(), game.id).run();
+      return alerts;
+    }
+    if (!(await markDone(env, game)).meta.changes) return alerts;
+    if (rows.length) await discord(env, 'POST', `/channels/${ids.resultsChannelId}/messages`, resultMessage(rows, match.info));
+    await removeLive(env, game);
+    return alerts;
+  }
+
+  async function track(env, refreshMember) {
+    const [{ results: all }, { results: open }] = await env.DB.batch([
+      env.DB.prepare('SELECT * FROM members ORDER BY live_checked_at'),
+      env.DB.prepare('SELECT * FROM live_games WHERE done = 0 ORDER BY tried_at'),
+    ]);
+    if (!all.length && !open.length) return [];
+    const now = Date.now();
+    const due = all.slice(0, CHECKS);
+    if (due.length) {
+      await env.DB.batch(due.map((m) => env.DB.prepare('UPDATE members SET live_checked_at = ? WHERE discord_id = ?').bind(now, m.discord_id)));
+    }
+
+    const seen = new Map();
+    for (let n = 0; n < due.length; n += 4) {
+      const found = await Promise.all(due.slice(n, n + 4).map((m) => getLiveGame(env, m.puuid).catch((e) => {
+        console.error(e.message);
+        if ([401, 403, 429].includes(e.status)) throw e; // bad key or rate limit: stop here
+        return null;
+      })));
+      for (const g of found) if (g?.gameQueueConfigId === SOLO_DUO) seen.set(`${g.platformId}_${g.gameId}`, g);
+    }
+
+    const known = new Set(open.map((g) => g.id));
+    const fresh = [...seen].filter(([id]) => !known.has(id)).slice(0, NEW_GAMES).map(([id, g]) => ({
+      id, startedAt: g.gameStartTime || now,
+      players: all.flatMap((m) => {
+        const p = g.participants.find((x) => x.puuid === m.puuid);
+        return p ? [{ id: m.discord_id, champ: p.championId, team: p.teamId, score: score(m), games: m.wins + m.losses }] : [];
+      }),
+    })).filter((g) => g.players.length);
+    if (fresh.length) {
+      // Saved before posting, so a game is never announced twice.
+      const claimed = await env.DB.batch(fresh.map((g) => env.DB
+        .prepare('INSERT OR IGNORE INTO live_games (id, players, started_at) VALUES (?, ?, ?)').bind(g.id, JSON.stringify(g.players), g.startedAt)));
+      const posted = [];
+      for (const [n, g] of fresh.entries()) {
+        if (!claimed[n].meta.changes) continue;
+        try {
+          const { id } = await discord(env, 'POST', `/channels/${ids.liveChannelId}/messages`, liveMessage(g.players, g.startedAt));
+          posted.push(env.DB.prepare('UPDATE live_games SET message_id = ? WHERE id = ?').bind(id, g.id));
+        } catch (e) {
+          console.error(e.message);
+        }
+      }
+      if (posted.length) await env.DB.batch(posted);
+    }
+
+    const members = new Map(all.map((m) => [m.discord_id, m]));
+    const alerts = [], retry = [];
+    let results = 0;
+    for (const game of open.filter((g) => !seen.has(g.id)).slice(0, RESULT_LOOKUPS)) {
+      if (results === RESULTS) break;
+      try {
+        const match = await getMatch(env, game.id);
+        if (match) {
+          results++;
+          alerts.push(...await finish(env, game, match, members, refreshMember));
+        } else if (game.started_at < now - GIVE_UP) {
+          results++;
+          await markDone(env, game);
+          await removeLive(env, game);
+        } else retry.push(env.DB.prepare('UPDATE live_games SET tried_at = ? WHERE id = ?').bind(now, game.id));
+      } catch (e) {
+        console.error(e.message);
+        if (e.service === 'Riot' && [401, 403, 429].includes(e.status)) break;
+      }
+    }
+    if (retry.length) await env.DB.batch(retry);
+    return alerts;
+  }
+
+  return { track, liveMessage, resultMessage };
+}
