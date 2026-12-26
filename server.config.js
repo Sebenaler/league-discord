@@ -55,6 +55,7 @@ export const shop = [
 export const rulesChannel = 'rules';
 export const rolesChannel = 'choose-your-role';
 export const lfgChannel = 'looking-for-group';
+export const staffChannel = 'staff-chat'; // the bot reports problems here
 export const chatChannel = 'all-chat'; // rank-up alerts and recaps go here
 
 // readOnly: only staff and the bot can post. staffOnly: hidden from everyone else.
@@ -108,7 +109,7 @@ export const categories = [
   {
     name: '🐉 BARON PIT',
     staffOnly: true,
-    text: [{ name: 'staff-chat', topic: 'Moderators only.' }],
+    text: [{ name: staffChannel, topic: 'Moderators only.' }],
     voice: [{ name: 'Staff Voice' }],
   },
 ];
