@@ -94,7 +94,7 @@ export function createLive(ids, champions) {
     return alerts;
   }
 
-  async function track(env, refreshMember) {
+  async function track(env, refreshMember, note) {
     const [{ results: all }, { results: open }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members ORDER BY live_checked_at'),
       env.DB.prepare('SELECT * FROM live_games WHERE done = 0 ORDER BY tried_at'),
@@ -108,7 +108,11 @@ export function createLive(ids, champions) {
 
     const seen = new Map();
     for (let n = 0; n < due.length; n += 4) {
-      const found = await Promise.all(due.slice(n, n + 4).map((m) => getLiveGame(env, m.puuid).catch((e) => {
+      const found = await Promise.all(due.slice(n, n + 4).map((m) => getLiveGame(env, m.puuid).then((g) => {
+        note.ok();
+        return g;
+      }, (e) => {
+        note.fail(e);
         console.error(e.message);
         if ([401, 403, 429].includes(e.status)) throw e; // bad key or rate limit: stop here
         return null;

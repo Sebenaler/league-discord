@@ -33,3 +33,8 @@ CREATE TABLE IF NOT EXISTS live_games (
   started_at INTEGER NOT NULL, tried_at INTEGER NOT NULL DEFAULT 0,
   tries INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0
 );
+-- One row per timer, plus 'riot' for the API key. alerted: staff have been told.
+CREATE TABLE IF NOT EXISTS health (
+  job TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0,
+  last_ok INTEGER NOT NULL DEFAULT 0, alerted INTEGER NOT NULL DEFAULT 0
+);

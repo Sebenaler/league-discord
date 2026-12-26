@@ -99,7 +99,7 @@ export function createMembers(ids) {
   }
 
   // Updates the members who have waited longest. Returns any rank alerts.
-  async function refresh(env) {
+  async function refresh(env, note) {
     const { results } = await env.DB.prepare('SELECT * FROM members ORDER BY checked_at LIMIT ?').bind(PER_RUN).all();
     if (results.length) {
       // Marked first, so one broken account cannot block the queue.
@@ -110,7 +110,9 @@ export function createMembers(ids) {
     for (const m of results) {
       try {
         news.push((await refreshMember(env, m))?.alert);
+        note.ok();
       } catch (e) {
+        note.fail(e);
         console.error(e.message);
         if ([401, 403, 429].includes(e.status) && e.service === 'Riot') break; // bad key or rate limit
       }

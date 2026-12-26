@@ -13,14 +13,14 @@ const ids = {
   leaderboardChannelId: 'c', leaderboardMessageId: 'm', ddragon: '1.1.1',
   rankRoles: Object.fromEntries([...TIERS.map(title), 'Unranked'].map((n) => [n, `role-${n}`])),
 };
-Object.assign(ids, { chatChannelId: 'chat', lfgChannelId: 'lfg', queuePingId: 'ping', liveChannelId: 'live', resultsChannelId: 'results', crests: { GOLD: '<:g:1>' }, shop: [{ id: 'silly', name: 'Silly', price: 300 }] });
+Object.assign(ids, { chatChannelId: 'chat', lfgChannelId: 'lfg', queuePingId: 'ping', staffChannelId: 'staff', ownerId: 'owner', liveChannelId: 'live', resultsChannelId: 'results', crests: { GOLD: '<:g:1>' }, shop: [{ id: 'silly', name: 'Silly', price: 300 }] });
 const champions = [{ key: 103, id: 'Ahri', name: 'Ahri', title: 'x', tags: ['Mage'] }];
 const app = createApp(ids, champions);
 
 function world() {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
-  const w = { db, icon: 9999, rankStatus: 200, tier: 'GOLD', roles: { u1: ['mod'], u2: [] }, replies: [], replyFails: 0, chat: [], live: [], results: [], games: {}, matches: {}, record: [6, 4], lp: 50, followUps: [], board: null, calls: 0 };
+  const w = { db, icon: 9999, rankStatus: 200, tier: 'GOLD', roles: { u1: ['mod'], u2: [] }, replies: [], replyFails: 0, chat: [], staff: [], liveStatus: 404, live: [], results: [], games: {}, matches: {}, record: [6, 4], lp: 50, followUps: [], board: null, calls: 0 };
   const statement = (sql, args = []) => ({
     bind: (...a) => statement(sql, a),
     run: async () => (w.calls++, { meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
@@ -45,7 +45,7 @@ function world() {
     }
     if (u.pathname.includes('/active-games/')) {
       const g = w.games[u.pathname.split('/').at(-1)];
-      return g ? Response.json(g) : new Response('', { status: 404 });
+      return g ? Response.json(g) : new Response('', { status: w.liveStatus });
     }
     if (u.pathname.includes('/match/v5/')) {
       const g = w.matches[u.pathname.split('/').at(-1)];
@@ -60,6 +60,10 @@ function world() {
       if (w.replyFails-- > 0) return new Response('{}', { status: 404 });
       if (init.method === 'POST') { w.followUps.push(body); return Response.json({}); }
       w.replies.push(body); return Response.json({});
+    }
+    if (u.pathname.endsWith('/channels/staff/messages')) {
+      if (w.staffFails) return new Response('', { status: 500 });
+      w.staff.push(body); return Response.json({});
     }
     if (u.pathname.endsWith('/channels/chat/messages')) { w.chat.push(body); return Response.json({}); }
     if (init.method === 'PUT') { if (w.putFails) return new Response('', { status: 403 }); return new Response(null, { status: 204 }); }
@@ -380,4 +384,56 @@ test('ranked games pay each member once, even when two runs overlap', async () =
   assert.deepEqual([w.gold('u1'), w.gold('u2')], [575, 575]);
   assert.equal(w.results.length, 1);
   assert.match(w.results[0].embeds[0].description, /\+75 gold/);
+});
+
+const five = (w) => app.scheduled({ cron: '*/5 * * * *' }, w.env);
+const runs = async (count, run) => { for (let n = 0; n < count; n++) await run().catch(() => {}); };
+
+test('staff hear once that the Riot key is rejected, and once that it works', async () => {
+  const w = world();
+  add(w, 'u1', 'GOLD');
+  w.liveStatus = w.rankStatus = 403;
+  await runs(2, () => minute(w));
+  assert.equal(w.staff.length, 0);
+  await runs(5, () => minute(w));
+  await runs(5, () => five(w));
+  assert.equal(w.staff.length, 1);
+  assert.match(w.staff[0].content, /rejecting the API key/);
+  assert.deepEqual(w.staff[0].allowed_mentions, { users: ['owner'] });
+  w.liveStatus = 404; w.rankStatus = 200;
+  await runs(3, () => minute(w));
+  assert.equal(w.staff.length, 2);
+  assert.match(w.staff[1].content, /accepting the API key again/);
+  assert.deepEqual(w.staff[1].allowed_mentions, { users: [] });
+});
+
+test('an outage is reported, but one bad account is not', async () => {
+  const w = world();
+  add(w, 'u1', 'GOLD');
+  w.rankStatus = 503;
+  await runs(3, () => five(w));
+  assert.equal(w.staff.length, 1);
+  assert.match(w.staff[0].content, /refresh is not working.*503/);
+
+  const other = world();
+  add(other, 'u1', 'GOLD'); add(other, 'u2', 'GOLD');
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).includes('/entries/by-puuid/p-u2') ? new Response('', { status: 500 }) : real(url, init));
+  await runs(5, () => five(other));
+  assert.equal(other.staff.length, 0);
+});
+
+test('a timer that goes silent is noticed by the other, and a lost alert is sent again', async () => {
+  const w = world();
+  add(w, 'u1', 'GOLD');
+  await five(w);
+  w.db.exec("UPDATE health SET last_ok = 1 WHERE job = 'refresh'");
+  w.staffFails = true;
+  await minute(w);
+  w.staffFails = false;
+  await runs(3, () => minute(w));
+  assert.equal(w.staff.length, 1);
+  assert.match(w.staff[0].content, /not finished a run in 20 minutes/);
+  await five(w);
+  assert.match(w.staff[1].content, /working again/);
 });

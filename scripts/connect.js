@@ -64,6 +64,7 @@ async function prepare(guild, app) {
     guildId: guild.id, appId: app.id, publicKey,
     leaderboardChannelId: channel.id, leaderboardMessageId: message.id, ddragon, rankRoles, shop, crests,
     liveChannelId: textId('live-games'), resultsChannelId: textId('match-results'),
+    ownerId: guild.ownerId, staffChannelId: textId(config.staffChannel),
     chatChannelId: textId(config.chatChannel), lfgChannelId: textId(config.lfgChannel),
     queuePingId: guild.roles.cache.find((r) => r.name === config.lfgRole.name).id,
   }, null, 2)}\n`);

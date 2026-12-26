@@ -51,6 +51,9 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
   the old rank announces a change, even when two timers overlap.
 - **LP that arrives late.** Riot can publish a match before the new LP. The bot compares games
   played and waits a few minutes rather than show a wrong number.
+- **Noticing silence.** Cloudflare can stop a run before it reports an error, so the two frequent
+  timers also check on each other. Staff are told once when something breaks and once when it is
+  fixed. ([`health.js`](worker/src/health.js))
 
 ### Security
 
@@ -105,6 +108,11 @@ You need Node 22.19 or newer, a free Cloudflare account and a Riot API key.
 Setup never deletes anything. It does change three server-wide settings: members cannot ping
 @everyone, verification is at least Medium, and notifications default to mentions only. It is set up
 for NA; other regions need the two hosts in [`api.js`](worker/src/api.js) changed.
+
+**Replace the Riot key**
+
+Save the new key in `.env`, then run `npx wrangler secret put RIOT_API_KEY` from `worker/` and paste
+it. Members do not need to link again.
 
 ## License and legal
 

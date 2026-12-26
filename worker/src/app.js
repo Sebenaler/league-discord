@@ -1,5 +1,6 @@
 import { ApiError, discord } from './api.js';
 import { buy, daily, gold, shop } from './gold.js';
+import { createHealth } from './health.js';
 import { createLink } from './link.js';
 import { createLive } from './live.js';
 import { createMembers } from './members.js';
@@ -13,6 +14,7 @@ const WEEKLY = '0 18 * * MON';
 const LIVE = '* * * * *';
 
 export function createApp(ids, champions) {
+  const health = createHealth(ids);
   const members = createMembers(ids);
   const live = createLive(ids, champions);
   const link = createLink(ids, members, live);
@@ -24,13 +26,18 @@ export function createApp(ids, champions) {
 
   const say = (env, message) => discord(env, 'POST', `/channels/${ids.chatChannelId}/messages`, message);
 
-  async function scheduled(event, env) {
+  function scheduled(event, env) {
     if (event.cron === WEEKLY) {
-      const { message, startNewWeek } = await weeklyRecap(env);
-      if (message) await say(env, message);
-      await startNewWeek();
-    } else if (event.cron === LIVE) await announce(env, await live.track(env, members.refreshMember));
-    else await announce(env, await members.refresh(env));
+      return health.watch(env, 'weekly', async () => {
+        const { message, startNewWeek } = await weeklyRecap(env);
+        if (message) await say(env, message);
+        await startNewWeek();
+      });
+    }
+    if (event.cron === LIVE) {
+      return health.watch(env, 'live', async (note) => announce(env, await live.track(env, members.refreshMember, note)));
+    }
+    return health.watch(env, 'refresh', async (note) => announce(env, await members.refresh(env, note)));
   }
 
   function champ(i) {
