@@ -25,8 +25,14 @@ export const V2 = 1 << 15; // Discord's layout-based messages
 const text = (content) => ({ type: 10, content });
 const line = { type: 14, divider: true, spacing: 1 };
 
+// Shop titles by member ID.
+export const titleNames = (ids, worn) => new Map(worn.flatMap((t) => {
+  const item = ids.shop.find((s) => s.id === t.role_id);
+  return item ? [[t.discord_id, item.name]] : [];
+}));
+
 // gains: LP this week by member ID. playing: IDs in a live game.
-export function leaderboardMessage(members, { crests = {}, gains = new Map(), playing = new Set(), now = Date.now() } = {}) {
+export function leaderboardMessage(members, { crests = {}, gains = new Map(), playing = new Set(), titles = new Map(), now = Date.now() } = {}) {
   const ranked = members.filter((m) => m.tier).sort(compareRank).slice(0, SHOWN);
   const stats = (m) => {
     const games = m.wins + m.losses;
@@ -36,6 +42,7 @@ export function leaderboardMessage(members, { crests = {}, gains = new Map(), pl
       crest: crests[m.tier] ? `${crests[m.tier]} ` : '',
       gain: lp ? ` ${lp > 0 ? '▲' : '▼'}${Math.abs(lp)}` : '',
       live: playing.has(m.discord_id) ? ' 🔴' : '',
+      title: titles.has(m.discord_id) ? `*${titles.get(m.discord_id)}*` : '',
     };
   };
   const podium = ['🥇', '🥈', '🥉'].map((medal, i) => {
@@ -44,13 +51,13 @@ export function leaderboardMessage(members, { crests = {}, gains = new Map(), pl
     const s = stats(m);
     return {
       type: 9,
-      components: [text(`## ${medal} <@${m.discord_id}>${s.live}\n${s.crest}**${formatRank(m)}**${s.gain}\n\`${bar(s.rate)}\` ${s.rate}% · ${m.wins}W ${m.losses}L`)],
+      components: [text(`## ${medal} <@${m.discord_id}>${s.live}\n${s.title && `${s.title}\n`}${s.crest}**${formatRank(m)}**${s.gain}\n\`${bar(s.rate)}\` ${s.rate}% · ${m.wins}W ${m.losses}L`)],
       accessory: { type: 11, media: { url: m.avatar ?? 'https://cdn.discordapp.com/embed/avatars/0.png' } },
     };
   });
   const rest = ranked.slice(3).map((m, i) => {
     const s = stats(m);
-    return `\`${String(i + 4).padStart(2)}\` ${s.crest}<@${m.discord_id}> **${formatRank(m)}**${s.gain} · ${s.rate}%${s.live}`;
+    return `\`${String(i + 4).padStart(2)}\` ${s.crest}<@${m.discord_id}>${s.title && ` ${s.title}`} **${formatRank(m)}**${s.gain} · ${s.rate}%${s.live}`;
   });
   return {
     flags: V2,

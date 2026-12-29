@@ -10,6 +10,29 @@ import { MODES } from '../worker/src/party.js';
 import { leaderboardMessage, TIERS } from '../worker/src/ranks.js';
 
 const CRESTS = 'https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/images';
+// Puts shop titles above ranks, so their color shows, but below any role with real
+// permissions, so moderators can still act on the people wearing them.
+async function sortShopRoles(guild, me) {
+  const shop = config.shop.map(({ name }) => guild.roles.cache.find((r) => r.name === name && !r.managed));
+  for (const [n, role] of shop.entries()) {
+    if (role.colors.primaryColor === config.shop[n].color) continue;
+    await role.setColors({ primaryColor: config.shop[n].color });
+    console.log(`+ color for ${role.name}`);
+  }
+  const mine = me.roles.botRole;
+  const below = [...guild.roles.cache.values()].filter((r) => r.id !== guild.id && r.id !== mine.id && r.comparePositionTo(mine) < 0)
+    .sort((a, b) => b.comparePositionTo(a));
+  const rest = below.filter((r) => !shop.includes(r));
+  const wanted = [...rest.filter((r) => !isSafeRole(r)), ...shop, ...rest.filter(isSafeRole)];
+  if (wanted.every((r, n) => r === below[n])) return;
+  if (mine.rawPosition <= wanted.length) {
+    console.warn(`! Title colors are hidden behind rank colors. In Server Settings > Roles, drag "${mine.name}" to the top, then run this again.`);
+    return;
+  }
+  await guild.roles.setPositions(wanted.map((role, n) => ({ role: role.id, position: wanted.length - n })));
+  console.log('+ shop titles moved above ranks');
+}
+
 const [step, url] = process.argv.slice(2);
 const { DISCORD_TOKEN, GUILD_ID } = process.env;
 
@@ -28,6 +51,7 @@ async function prepare(guild, app) {
     if (!role || !isSafeRole(role) || !role.editable) throw new Error(`Shop role "${name}" is missing or unsafe. Run setup first.`);
     return { name, price, id: role.id };
   });
+  await sortShopRoles(guild, me);
   const textId = (name) => {
     const c = guild.channels.cache.find((x) => x.name === name && x.type === ChannelType.GuildText);
     if (!c) throw new Error(`Channel "${name}" is missing. Run setup first.`);
@@ -90,7 +114,7 @@ async function activate(guild, app) {
       { type: 3, name: 'note', description: 'For example: Gold+, need a support', max_length: 200 }] },
     { name: 'gold', description: 'Your gold and the richest members' },
     { name: 'daily', description: 'Claim your free daily gold' },
-    { name: 'shop', description: 'Spend gold on silly roles' },
+    { name: 'shop', description: 'Spend gold on titles, double gold and roasts' },
     { name: 'champ', description: 'Get a random champion to play', options: [
       { type: 3, name: 'class', description: 'Limit to one class',
         choices: ['Assassin', 'Fighter', 'Mage', 'Marksman', 'Support', 'Tank'].map((c) => ({ name: c, value: c })) }] },

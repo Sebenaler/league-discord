@@ -17,7 +17,8 @@ Cloudflare's free plan.
 - **Alerts and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
-  from ranked games and `/daily`, to spend in `/shop`.
+  from ranked games and `/daily`, to spend in `/shop`
+  on titles, double gold and roasts.
 - **Server as code.** Channels, roles, permissions, AutoMod and onboarding are built from
   [`server.config.js`](server.config.js).
 
@@ -72,7 +73,7 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 
 | Path | Purpose |
 |---|---|
-| `server.config.js` | The server's design: channels, roles, rules and shop |
+| `server.config.js` | The server's design: channels, roles, rules and shop titles |
 | `scripts/setup.js` | Builds the server from the design. Safe to run again |
 | `scripts/connect.js` | Links the Worker to Discord |
 | `worker/` | The bot and its database schema |

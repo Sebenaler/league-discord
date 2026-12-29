@@ -1,11 +1,12 @@
 import { ApiError, discord } from './api.js';
-import { buy, daily, gold, shop } from './gold.js';
+import { daily, gold } from './gold.js';
 import { createHealth } from './health.js';
 import { createLink } from './link.js';
 import { createLive } from './live.js';
 import { createMembers } from './members.js';
 import { lfg, partyButton } from './party.js';
 import { weeklyRecap } from './reports.js';
+import { createShop } from './shop.js';
 import { EPHEMERAL, GOLD, option, pick, post } from './ui.js';
 import { isFromDiscord } from './verify.js';
 
@@ -18,6 +19,7 @@ export function createApp(ids, champions) {
   const members = createMembers(ids);
   const live = createLive(ids, champions);
   const link = createLink(ids, members, live);
+  const shop = createShop(ids, members);
 
   async function announce(env, news) {
     const alerts = news.filter(Boolean);
@@ -52,11 +54,10 @@ export function createApp(ids, champions) {
     if (i.type === 3) {
       const kind = i.data.custom_id.split(':')[0];
       if (kind === 'lfg') return partyButton(env, i, ids, later);
-      if (kind === 'shop') return buy(env, i, ids);
       return null;
     }
     if (i.type !== 2) return null;
-    const commands = { lfg, gold, daily, shop, champ: () => champ(i) };
+    const commands = { lfg, gold, daily, shop: shop.open, champ: () => champ(i) };
     return Object.hasOwn(commands, i.data.name) ? commands[i.data.name](env, i, ids) : null;
   }
 
@@ -110,6 +111,8 @@ export function createApp(ids, champions) {
         work = () => link.setPrivacy(env, userId, option(i, 'live_games') === 'hide');
       } else if (i.type === 3 && i.data.custom_id === 'link:verify') {
         work = () => link.verifyLink(env, userId);
+      } else if (i.type === 3 && i.data.custom_id.startsWith('shop:')) {
+        work = () => shop.choose(env, i);
       } else {
         try {
           const later = (message) => ctx.waitUntil(followUp(env, i, 'POST', '', message));
