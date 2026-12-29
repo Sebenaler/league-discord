@@ -57,7 +57,7 @@ export async function weeklyRecap(env) {
       env.DB.prepare('DELETE FROM week_start'),
       ...members.map((m) => weekStart(env, m.discord_id, m)),
       env.DB.prepare('DELETE FROM parties WHERE created_at < ?').bind(Date.now() - 2 * 86_400_000),
-      env.DB.prepare('DELETE FROM live_games WHERE done = 1 AND started_at < ?').bind(Date.now() - 2 * 86_400_000),
+      env.DB.prepare('DELETE FROM results WHERE ended_at < ?').bind(Date.now() - 7 * 86_400_000),
     ]),
   };
 }

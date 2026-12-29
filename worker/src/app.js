@@ -2,24 +2,24 @@ import { ApiError, discord } from './api.js';
 import { daily, gold } from './gold.js';
 import { createHealth } from './health.js';
 import { createLink } from './link.js';
-import { createLive } from './live.js';
 import { lossCommand, suggestPlayers } from './losses.js';
 import { createMembers } from './members.js';
 import { lfg, partyButton } from './party.js';
 import { weeklyRecap } from './reports.js';
+import { createResults } from './results.js';
 import { createShop } from './shop.js';
 import { EPHEMERAL, GOLD, option, pick, post } from './ui.js';
 import { isFromDiscord } from './verify.js';
 
 // These must match the cron triggers in wrangler.jsonc. Any other one refreshes ranks.
 const WEEKLY = '0 18 * * MON';
-const LIVE = '* * * * *';
+const RESULTS = '2-59/5 * * * *';
 
 export function createApp(ids, champions) {
   const health = createHealth(ids);
   const members = createMembers(ids);
-  const live = createLive(ids, champions);
-  const link = createLink(ids, members, live);
+  const results = createResults(ids, champions, members);
+  const link = createLink(ids, members);
   const shop = createShop(ids, members);
 
   async function announce(env, news) {
@@ -37,8 +37,11 @@ export function createApp(ids, champions) {
         await startNewWeek();
       });
     }
-    if (event.cron === LIVE) {
-      return health.watch(env, 'live', async (note) => announce(env, await live.track(env, members.refreshMember, note)));
+    if (event.cron === RESULTS) {
+      return health.watch(env, 'results', async (note) => {
+        await health.checkChannels(env, note);
+        await announce(env, await results.report(env, note));
+      });
     }
     return health.watch(env, 'refresh', async (note) => announce(env, await members.refresh(env, note)));
   }
@@ -110,7 +113,7 @@ export function createApp(ids, champions) {
       } else if (i.type === 2 && i.data.name === 'unlink') {
         work = () => link.unlink(env, userId, option(i, 'everything') === true);
       } else if (i.type === 2 && i.data.name === 'privacy') {
-        work = () => link.setPrivacy(env, userId, option(i, 'live_games') === 'hide');
+        work = () => link.setPrivacy(env, userId, i.data.options[0].value === 'hide');
       } else if (i.type === 3 && i.data.custom_id === 'link:verify') {
         work = () => link.verifyLink(env, userId);
       } else if (i.type === 3 && i.data.custom_id.startsWith('shop:')) {

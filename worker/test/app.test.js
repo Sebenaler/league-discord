@@ -14,14 +14,14 @@ const ids = {
   leaderboardChannelId: 'c', leaderboardMessageId: 'm', ddragon: '1.1.1',
   rankRoles: Object.fromEntries([...TIERS.map(title), 'Unranked'].map((n) => [n, `role-${n}`])),
 };
-Object.assign(ids, { chatChannelId: 'chat', lfgChannelId: 'lfg', queuePingId: 'ping', staffChannelId: 'staff', ownerId: 'owner', liveChannelId: 'live', resultsChannelId: 'results', crests: { GOLD: '<:g:1>' }, shop: [{ id: 'silly', name: 'Silly', price: 300 }, { id: 'fancy', name: 'Hardstuck and Proud', price: 200 }] });
+Object.assign(ids, { chatChannelId: 'chat', lfgChannelId: 'lfg', queuePingId: 'ping', staffChannelId: 'staff', ownerId: 'owner', resultsChannelId: 'results', crests: { GOLD: '<:g:1>' }, shop: [{ id: 'silly', name: 'Silly', price: 300 }, { id: 'fancy', name: 'Hardstuck and Proud', price: 200 }] });
 const champions = [{ key: 103, id: 'Ahri', name: 'Ahri', title: 'x', tags: ['Mage'] }];
 const app = createApp(ids, champions);
 
 function world() {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
-  const w = { db, icon: 9999, rankStatus: 200, tier: 'GOLD', roles: { u1: ['mod'], u2: [] }, replies: [], replyFails: 0, chat: [], staff: [], liveStatus: 404, live: [], results: [], games: {}, matches: {}, record: [6, 4], lp: 50, followUps: [], board: null, calls: 0 };
+  const w = { db, icon: 9999, rankStatus: 200, tier: 'GOLD', roles: { u1: ['mod'], u2: [] }, replies: [], replyFails: 0, chat: [], staff: [], channels: ['c', 'chat', 'lfg', 'staff', 'results'], results: [], matches: {}, record: [6, 4], lp: 50, followUps: [], asked: [], board: null, calls: 0 };
   const statement = (sql, args = []) => ({
     bind: (...a) => statement(sql, a),
     run: async () => (w.calls++, { meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
@@ -44,18 +44,16 @@ function world() {
       if (w.rankStatus !== 200) return new Response('', { status: w.rankStatus });
       return Response.json([{ queueType: 'RANKED_SOLO_5x5', tier: w.tier, rank: 'II', leaguePoints: w.lp, wins: w.record[0], losses: w.record[1] }]);
     }
-    if (u.pathname.includes('/active-games/')) {
-      const g = w.games[u.pathname.split('/').at(-1)];
-      return g ? Response.json(g) : new Response('', { status: w.liveStatus });
+    if (u.pathname.endsWith('/ids')) {
+      const puuid = u.pathname.split('/').at(-2);
+      w.asked.push(puuid);
+      return Response.json(Object.keys(w.matches).filter((id) => w.matches[id].info.participants.some((p) => p.puuid === puuid)).reverse().slice(0, 5));
     }
+    if (u.pathname.endsWith('/guilds/g/channels')) return Response.json(w.channels.map((id) => ({ id })));
     if (u.pathname.includes('/match/v5/')) {
       const g = w.matches[u.pathname.split('/').at(-1)];
       return g ? Response.json(g) : new Response('', { status: 404 });
     }
-    if (u.pathname.endsWith('/channels/live/messages')) { w.live.push(body); return Response.json({ id: `m${w.live.length}` }); }
-    if (u.pathname.includes('/channels/live/messages/')) {
-      if (init.method === 'PATCH') { w.edited = body; return Response.json({}); }
-      w.deleted = (w.deleted ?? 0) + 1; return new Response(null, { status: 204 }); }
     if (u.pathname.endsWith('/channels/results/messages')) { w.results.push(body); return Response.json({}); }
     if (u.pathname.includes('/webhooks/')) {
       if (w.replyFails-- > 0) return new Response('{}', { status: 404 });
@@ -96,7 +94,7 @@ function world() {
   w.cmd = (user, name, options = {}) => act(user, { type: 2, data: { name, options: Object.entries(options).map(([k, value]) => ({ name: k, value })) } });
   w.click = (user, custom_id, staff, values) => act(user, { type: 3, data: { custom_id, values } }, staff);
   w.gold = (user) => db.prepare('SELECT gold FROM wallets WHERE discord_id = ?').get(user)?.gold;
-  w.privacy = (user, value) => w.send({ ...base(user), type: 2, data: { name: 'privacy', options: [{ name: 'live_games', value }] } });
+  w.privacy = (user, value) => w.send({ ...base(user), type: 2, data: { name: 'privacy', options: [{ name: 'results', value }] } });
   w.member = () => db.prepare('SELECT * FROM members').get();
   return w;
 }
@@ -184,14 +182,14 @@ test('an expired key keeps old ranks; a replaced key re-resolves the player', as
 test('board sorts correctly and fits Discord limits', () => {
   const m = (discord_id, tier, division, lp) => ({ discord_id, tier, division, lp, riot_id: 'A_b#NA1', wins: 1, losses: 1 });
   const board = leaderboardMessage([m('low', 'GOLD', 'IV', 99), m('top', 'MASTER', 'I', 10), m('mid', 'GOLD', 'I', 0), m('none', null, null, 0)],
-    { gains: new Map([['mid', -12]]), playing: new Set(['top']) });
+    { gains: new Map([['mid', -12]]) });
   const d = JSON.stringify(board);
   assert.deepEqual([...d.matchAll(/<@(\w+)>/g)].map((x) => x[1]), ['top', 'mid', 'low']);
   assert.match(d, /▼12/);
   assert.match(JSON.stringify(leaderboardMessage([])), /Unclaimed/);
   const id = '1'.repeat(19);
   const long = leaderboardMessage(Array.from({ length: 60 }, () => ({ ...m(id, 'GRANDMASTER', 'I', 1000), wins: 1000, losses: 1000 })),
-    { crests: { GRANDMASTER: `<:rank_grandmaster:${id}>` }, gains: new Map([[id, 1000]]), playing: new Set([id]), titles: new Map([[id, 'Hardstuck and Proud']]) });
+    { crests: { GRANDMASTER: `<:rank_grandmaster:${id}>` }, gains: new Map([[id, 1000]]), titles: new Map([[id, 'Hardstuck and Proud']]) });
   let total = 0, count = 0;
   const walk = (c) => { count++; total += c.content?.length ?? 0; c.components?.forEach(walk); if (c.accessory) walk(c.accessory); };
   long.components.forEach(walk);
@@ -250,84 +248,109 @@ test('gold: daily once, and champ works', async () => {
   assert.match((await w.cmd('u', 'champ', { class: 'Mage' })).data.embeds[0].title, /Ahri/);
 });
 
-const game = (id, puuids) => ({ gameId: id, platformId: 'NA1', gameQueueConfigId: 420, gameStartTime: 1,
-  participants: puuids.map((puuid) => ({ puuid, championId: 103, teamId: 100 })) });
-const match = (puuids, extra = {}) => ({ info: { gameDuration: 1805, gameEndTimestamp: 1, participants: puuids.map((puuid) => ({ puuid,
+const match = (puuids, extra = {}) => ({ info: { gameDuration: 1805, gameEndTimestamp: Date.now(), participants: puuids.map((puuid) => ({ puuid,
   win: true, kills: 5, deaths: 1, assists: 9, championId: 103, totalMinionsKilled: 180, neutralMinionsKilled: 2, pentaKills: 0, ...extra })) } });
-const minute = (w) => app.scheduled({ cron: '* * * * *' }, w.env);
+const five = (w) => app.scheduled({ cron: '*/5 * * * *' }, w.env);
+const report = (w) => app.scheduled({ cron: '2-59/5 * * * *' }, w.env);
+const round = async (w) => { await five(w); await report(w); };
+// A linked member whose saved rank matches what Riot returns.
+const player = (w, id) => {
+  add(w, id, 'GOLD');
+  w.roles[id] ??= [];
+  w.db.prepare("UPDATE members SET division = 'II', lp = ?, wins = ?, losses = ? WHERE discord_id = ?").run(w.lp, ...w.record, id);
+};
+// Finishes a game that everyone given played in, and moves the totals Riot returns.
+const finishGame = (w, id, who, extra = {}) => {
+  w.matches[`NA1_${id}`] = match(who.map((x) => `p-${x}`), extra);
+  if (!extra.gameEndedInEarlySurrender) w.record = extra.win === false ? [w.record[0], w.record[1] + 1] : [w.record[0] + 1, w.record[1]];
+};
 
-test('live: a duo is one post, then one result with LP, and the live post goes', async () => {
+test('results: nothing is looked up until a total moves, and a duo is one post with LP', async () => {
   const w = world();
-  add(w, 'u1', 'GOLD'); add(w, 'u2', 'GOLD');
-  w.db.exec("UPDATE members SET division = 'II', lp = 30, wins = 5, losses = 4");
-  const both = ['p-u1', 'p-u2'];
-  for (const p of both) w.games[p] = game(7, both);
-  await minute(w); await minute(w);
-  assert.equal(w.live.length, 1);
-  assert.match(w.live[0].embeds[0].description, /u1> as \*\*Ahri.*\n.*u2> as/);
-  w.db.exec('UPDATE live_games SET started_at = ' + Date.now());
-  w.games = {};
-  await minute(w);
-  assert.equal(w.results.length, 0);
-  w.matches.NA1_7 = match(both);
-  await minute(w); await minute(w);
+  player(w, 'u1'); player(w, 'u2');
+  w.matches.NA1_1 = match(['p-u1', 'p-u2']); // from before they linked
+  await round(w);
+  assert.equal(w.asked.length, 0);
+  finishGame(w, 7, ['u1', 'u2']); w.lp = 70;
+  await round(w); await round(w);
   assert.equal(w.results.length, 1);
-  assert.equal(w.deleted, 1);
   assert.match(w.results[0].embeds[0].title, /VICTORY/);
-  assert.match(w.results[0].embeds[0].description, /5\/1\/9\*\* · 182 CS · \*\*\+20 LP/);
-  for (const p of both) w.games[p] = game(7, both); // Riot still lists it briefly
-  await minute(w);
-  assert.equal(w.live.length, 1);
+  assert.match(w.results[0].embeds[0].description, /u1> as \*\*Ahri[^]*5\/1\/9\*\* · 182 CS · \*\*\+20 LP[^]*u2> as[^]*\+20 LP/);
+  assert.deepEqual([w.gold('u1'), w.gold('u2')], [575, 575]);
+  assert.equal(w.db.prepare('SELECT count(*) n FROM due').get().n, 0);
 });
 
-test('live: waits for late LP, ignores other queues, and handles remakes and unlinking', async () => {
+test('results: a friend whose refresh has not come round is included, and not posted again', async () => {
   const w = world();
-  add(w, 'u1', 'GOLD');
-  w.db.exec("UPDATE members SET division = 'II', lp = 50, wins = 6, losses = 4");
-  w.games['p-u1'] = { ...game(1, ['p-u1']), gameQueueConfigId: 450 };
-  await minute(w);
-  assert.equal(w.live.length, 0);
-  w.games['p-u1'] = game(8, ['p-u1']);
-  await minute(w);
-  w.games = {};
-  w.matches.NA1_8 = match(['p-u1'], { win: false });
-  await minute(w);
-  assert.equal(w.results.length, 0); // LP has not moved yet
-  w.record = [6, 5]; w.lp = 31;
-  await minute(w);
-  assert.match(w.results[0].embeds[0].description, /-19 LP/);
-  w.games['p-u1'] = game(9, ['p-u1']);
-  await minute(w);
-  w.games = {};
-  w.matches.NA1_9 = match(['p-u1'], { gameEndedInEarlySurrender: true });
-  await minute(w);
-  assert.match(w.results[1].embeds[0].title, /Remake/);
-  assert.equal(w.gold('u1'), 525); // 500 to start, 25 for the loss, nothing for the remake
-  w.games['p-u1'] = game(10, ['p-u1']);
-  await minute(w);
-  w.db.exec('DELETE FROM members');
-  w.matches.NA1_10 = match(['p-u1']);
-  await minute(w);
-  assert.equal(w.results.length, 2);
-  assert.equal(w.db.prepare('SELECT count(*) n FROM live_games WHERE done = 0').get().n, 0);
+  player(w, 'u1'); player(w, 'u2');
+  for (let n = 0; n < 9; n++) player(w, `x${n}`);
+  w.db.exec("UPDATE members SET checked_at = 1 WHERE discord_id = 'u2'"); // last in line
+  finishGame(w, 7, ['u1', 'u2'], { win: false }); w.lp = 31;
+  await five(w);
+  assert.equal(w.db.prepare("SELECT count(*) n FROM due WHERE discord_id = 'u2'").get().n, 0);
+  await runs(4, () => round(w));
+  assert.equal(w.results.length, 1);
+  assert.match(w.results[0].embeds[0].description, /u1>[^]*-19 LP[^]*u2>[^]*-19 LP/);
+  assert.deepEqual([w.gold('u1'), w.gold('u2')], [525, 525]);
 });
 
-test('live: the busiest minute stays under 50 calls', async () => {
+test('results: waits for a late match, skips remakes, and gives up in the end', async () => {
   const w = world();
-  for (let n = 0; n < 40; n++) { add(w, `x${n}`, 'SILVER'); w.roles[`x${n}`] = []; }
-  for (let n = 0; n < 12; n++) w.games[`p-x${n}`] = game(100 + n, [`p-x${n}`]);
-  const ended = w.db.prepare('INSERT INTO live_games (id, players, message_id, started_at) VALUES (?, ?, ?, 1)');
-  for (let n = 0; n < 4; n++) {
-    const duo = [20 + n * 2, 21 + n * 2];
-    ended.run(`NA1_${n}`, JSON.stringify(duo.map((d) => ({ id: `x${d}`, score: 1, games: 1 }))), 'm');
-    w.matches[`NA1_${n}`] = match(duo.map((d) => `p-x${d}`));
+  player(w, 'u1');
+  finishGame(w, 8, ['u1'], { win: false });
+  const late = w.matches; w.matches = {};
+  await round(w); await round(w);
+  assert.equal(w.results.length, 0);
+  w.matches = late;
+  finishGame(w, 9, ['u1'], { gameEndedInEarlySurrender: true });
+  await round(w); await round(w);
+  assert.equal(w.results.length, 1);
+  assert.equal(w.gold('u1'), 525);
+  w.record = [9, 9]; // games Riot never lists
+  await runs(8, () => round(w));
+  assert.equal(w.results.length, 1);
+  assert.equal(w.db.prepare('SELECT count(*) n FROM due').get().n, 0);
+});
+
+test('results: two games found together are posted in order, with the right streak and no LP', async () => {
+  const w = world();
+  player(w, 'u1');
+  finishGame(w, 1, ['u1']); w.matches.NA1_1.info.gameEndTimestamp -= 1000;
+  finishGame(w, 2, ['u1'], { win: false });
+  await round(w);
+  assert.deepEqual(w.results.map((r) => /VICTORY/.test(r.embeds[0].title)), [true, false]);
+  assert.doesNotMatch(JSON.stringify(w.results), / LP\*\*/);
+  assert.equal(w.db.prepare('SELECT streak FROM streaks').get().streak, -1);
+});
+
+test('results: the busiest run stays under 50 calls', async () => {
+  const w = world();
+  for (let n = 0; n < 20; n++) player(w, `x${n}`);
+  const due = w.db.prepare('INSERT INTO due (discord_id, games, score, since) VALUES (?, 9, 1, 1)');
+  for (let n = 0; n < 8; n++) {
+    due.run(`x${n}`);
+    w.matches[`NA1_${n}`] = match([`p-x${n}`, `p-x${n + 10}`]);
   }
+  w.channels = ['staff'];
+  w.db.prepare("INSERT INTO loss_messages (riot_id, message) VALUES ('Faker#NA1', 'x')").run();
   w.calls = 0;
-  await minute(w);
-  assert.equal(w.live.length, 4);
-  assert.equal(w.results.length, 2);
+  await report(w);
+  assert.equal(w.results.length, 6);
+  assert.equal(w.staff.length, 1);
   assert.ok(w.calls <= 50, `used ${w.calls} calls`);
-  console.log(`calls in the busiest minute: ${w.calls}`);
+  console.log(`calls in the busiest results run: ${w.calls}`);
+});
+
+test('staff hear once when a channel is deleted, and once when it is back', async () => {
+  const w = world();
+  w.channels = ['c', 'chat', 'lfg', 'staff'];
+  await runs(3, () => report(w));
+  assert.equal(w.staff.length, 1);
+  assert.match(w.staff[0].content, /was deleted: match results/);
+  w.channels.push('results');
+  await runs(2, () => report(w));
+  assert.equal(w.staff.length, 2);
+  assert.match(w.staff[1].content, /there again/);
 });
 
 // Every table that still mentions a member, so a table added later is covered too.
@@ -349,59 +372,49 @@ test('unlink removes League data; everything removes the rest', async () => {
   await w.cmd(me, 'lfg', { mode: 'ARAM' });
   const theirs = (await w.cmd(friend, 'lfg', { mode: 'ARAM' })).data.components[0].components[0].custom_id;
   await w.click(me, theirs);
-  const both = [`p-${me}`, `p-${friend}`];
-  for (const p of both) w.games[p] = game(5, both);
-  await minute(w);
-  w.db.prepare("INSERT INTO live_games (id, players, started_at, done) VALUES ('old', ?, 1, 1)").run(JSON.stringify([{ id: me, score: 1 }]));
+  w.db.prepare('INSERT INTO due (discord_id, games, since) VALUES (?, 1, 1)').run(me);
 
   await w.unlink(me);
   assert.deepEqual(tablesWith(w, me).sort(), ['boosts', 'parties', 'titles', 'wallets']);
   assert.deepEqual(w.roles[me], ['mod', 'silly']);
-  assert.ok(!JSON.stringify(w.edited).includes(me) && JSON.stringify(w.edited).includes(friend));
 
   await w.unlink(me, true);
   assert.deepEqual(tablesWith(w, me), []);
   assert.deepEqual(w.roles[me], ['mod']);
   assert.deepEqual(JSON.parse(w.db.prepare('SELECT players FROM parties').get().players), [friend]);
-  assert.equal(JSON.parse(w.db.prepare("SELECT players FROM live_games WHERE id = 'NA1_5'").get().players)[0].champ, 103);
 
-  await w.unlink(friend); // the last player, so the live post goes
-  assert.equal(w.deleted, 1);
+  await w.unlink(friend);
   await w.unlink(friend);
   assert.match(w.replies.at(-1).content, /do not have a linked account/);
 });
 
 test('ranked games pay each member once, even when two runs overlap', async () => {
   const w = world();
-  add(w, 'u1', 'GOLD'); add(w, 'u2', 'GOLD');
-  const both = ['p-u1', 'p-u2'];
-  for (const p of both) w.games[p] = game(7, both);
-  await minute(w);
-  w.games = {};
-  w.matches.NA1_7 = match(both);
-  await Promise.all([minute(w), minute(w)]);
-  await minute(w);
+  player(w, 'u1'); player(w, 'u2');
+  finishGame(w, 7, ['u1', 'u2']);
+  await Promise.all([five(w), five(w)]);
+  await Promise.all([report(w), report(w)]);
+  await round(w);
   assert.deepEqual([w.gold('u1'), w.gold('u2')], [575, 575]);
   assert.equal(w.results.length, 1);
   assert.match(w.results[0].embeds[0].description, /\+75 gold/);
 });
 
-const five = (w) => app.scheduled({ cron: '*/5 * * * *' }, w.env);
 const runs = async (count, run) => { for (let n = 0; n < count; n++) await run().catch(() => {}); };
 
 test('staff hear once that the Riot key is rejected, and once that it works', async () => {
   const w = world();
   add(w, 'u1', 'GOLD');
-  w.liveStatus = w.rankStatus = 403;
-  await runs(2, () => minute(w));
+  w.rankStatus = 403;
+  await runs(2, () => five(w));
   assert.equal(w.staff.length, 0);
-  await runs(5, () => minute(w));
   await runs(5, () => five(w));
+  await runs(5, () => report(w));
   assert.equal(w.staff.length, 1);
   assert.match(w.staff[0].content, /rejecting the API key/);
   assert.deepEqual(w.staff[0].allowed_mentions, { users: ['owner'] });
-  w.liveStatus = 404; w.rankStatus = 200;
-  await runs(3, () => minute(w));
+  w.rankStatus = 200;
+  await runs(3, () => five(w));
   assert.equal(w.staff.length, 2);
   assert.match(w.staff[1].content, /accepting the API key again/);
   assert.deepEqual(w.staff[1].allowed_mentions, { users: [] });
@@ -429,47 +442,36 @@ test('a timer that goes silent is noticed by the other, and a lost alert is sent
   await five(w);
   w.db.exec("UPDATE health SET last_ok = 1 WHERE job = 'refresh'");
   w.staffFails = true;
-  await minute(w);
+  await report(w);
   w.staffFails = false;
-  await runs(3, () => minute(w));
+  await runs(3, () => report(w));
   assert.equal(w.staff.length, 1);
   assert.match(w.staff[0].content, /not finished a run in 20 minutes/);
   await five(w);
   assert.match(w.staff[1].content, /working again/);
 });
 
-test('hidden members are not checked, posted or marked, and their duo still is', async () => {
+test('hidden members are not looked up, posted or paid, and their duo still is', async () => {
   const w = world();
-  Object.assign(w.roles, { me: [], duo: [] });
-  add(w, 'me', 'GOLD'); add(w, 'duo', 'GOLD');
-  const both = ['p-me', 'p-duo'];
-  for (const p of both) w.games[p] = game(7, both);
-  await minute(w);
-  await w.privacy('me', 'hide'); // in the middle of a game
-  assert.ok(!JSON.stringify(w.edited).includes('<@me>') && JSON.stringify(w.edited).includes('<@duo>'));
-  assert.ok(!/<@me>[^"]*🔴/.test(JSON.stringify(w.board)) && /<@duo>[^"]*🔴/.test(JSON.stringify(w.board)));
-  w.games = {};
-  w.matches.NA1_7 = match(both);
-  await minute(w);
+  player(w, 'me'); player(w, 'duo');
+  finishGame(w, 7, ['me', 'duo']);
+  await five(w);
+  await w.privacy('me', 'hide'); // after the refresh noticed the game
+  await report(w);
   assert.equal(w.results.length, 1);
   assert.ok(!JSON.stringify(w.results).includes('<@me>'));
   assert.equal(w.gold('me'), undefined);
-
-  const real = globalThis.fetch;
-  const asked = [];
-  globalThis.fetch = async (url, init) => { asked.push(String(url)); return real(url, init); };
-  w.games['p-me'] = game(8, ['p-me']);
-  await minute(w);
-  assert.ok(asked.some((u) => u.includes('p-duo')) && !asked.some((u) => u.includes('p-me')));
-  assert.equal(w.live.length, 1);
+  finishGame(w, 8, ['me']);
+  await round(w);
+  assert.ok(w.asked.includes('p-duo') && !w.asked.includes('p-me'));
+  assert.equal(w.results.length, 1);
 
   await w.privacy('me', 'show');
-  await minute(w);
-  assert.equal(w.live.length, 2);
-  await w.privacy('me', 'hide'); // alone in the game, so the post goes
-  assert.equal(w.deleted, 2);
+  finishGame(w, 9, ['me']);
+  await round(w);
+  assert.equal(w.results.length, 2);
   await w.unlink('me');
-  assert.deepEqual(tablesWith(w, '"me"'), []);
+  assert.deepEqual(tablesWith(w, '"me"'), ['wallets']); // gold is kept unless they choose everything
 });
 
 test('privacy can be set before linking', async () => {
@@ -478,9 +480,9 @@ test('privacy can be set before linking', async () => {
   await w.link('u1');
   w.icon = w.db.prepare('SELECT icon FROM pending').get().icon;
   await w.verify('u1');
-  w.games['p-new'] = game(9, ['p-new']);
-  await minute(w);
-  assert.equal(w.live.length, 0);
+  finishGame(w, 9, ['new']);
+  await round(w);
+  assert.equal(w.asked.length, 0);
 });
 
 test('streaks: counted from totals, including missed games', () => {
@@ -503,15 +505,11 @@ test('streaks: counted from totals, including missed games', () => {
 
 test('streaks: announced once in chat, skipped for remakes, and forgotten when hidden', async () => {
   const w = world();
-  add(w, 'u1', 'GOLD');
-  w.db.exec("UPDATE members SET division = 'II', wins = 6, losses = 4");
+  player(w, 'u1');
   const play = async (id, extra) => {
-    w.games['p-u1'] = game(id, ['p-u1']);
-    await minute(w);
-    w.games = {};
-    if (!extra?.gameEndedInEarlySurrender) w.record = [w.record[0] + 1, w.record[1]];
-    w.matches[`NA1_${id}`] = match(['p-u1'], extra);
-    await Promise.all([minute(w), minute(w)]);
+    finishGame(w, id, ['u1'], extra);
+    await Promise.all([five(w), five(w)]);
+    await Promise.all([report(w), report(w)]);
   };
   const streak = () => w.db.prepare('SELECT streak FROM streaks').get()?.streak;
   await play(1); await play(2);
@@ -531,7 +529,7 @@ const lastReply = (w) => w.replies.at(-1).content;
 
 test('titles: bought once, worn one at a time, and shown on the board and in game posts', async () => {
   const w = world();
-  add(w, 'u1', 'GOLD');
+  player(w, 'u1');
   setGold(w, 'u1', 600);
   await w.click('u1', 'shop:title', false, ['silly']);
   assert.equal(w.gold('u1'), 300);
@@ -544,14 +542,9 @@ test('titles: bought once, worn one at a time, and shown on the board and in gam
   assert.equal(w.gold('u1'), 100);
   assert.deepEqual(w.roles.u1, ['mod', 'silly']);
   assert.match(JSON.stringify(await w.cmd('u1', 'shop')), /Wearing it.*Owned/);
-  w.games['p-u1'] = game(1, ['p-u1']);
-  await minute(w);
-  assert.match(w.live[0].embeds[0].description, /<@u1> \(\*Silly\*\) as/);
-  w.games = {};
-  w.record = [7, 4];
-  w.matches.NA1_1 = match(['p-u1']);
-  await runs(4, () => minute(w));
-  assert.match(w.results[0].embeds[0].description, /\(\*Silly\*\) as/);
+  finishGame(w, 1, ['u1']);
+  await round(w);
+  assert.match(w.results[0].embeds[0].description, /<@u1> \(\*Silly\*\) as/);
   await w.click('u1', 'shop:title', false, ['silly']);
   assert.ok(!w.roles.u1.includes('silly'));
   setGold(w, 'u2', 10);
@@ -564,20 +557,16 @@ test('titles: bought once, worn one at a time, and shown on the board and in gam
 
 test('double gold covers exactly the games bought, and not remakes', async () => {
   const w = world();
-  add(w, 'u1', 'GOLD');
+  player(w, 'u1');
   setGold(w, 'u1', 200);
   await w.click('u1', 'shop:boost');
   assert.equal(w.gold('u1'), 0);
   const paid = [];
   for (let n = 1; n <= 7; n++) {
     const extra = n === 2 ? { gameEndedInEarlySurrender: true } : {};
-    w.games['p-u1'] = game(n, ['p-u1']);
-    await minute(w);
-    w.games = {};
-    if (n !== 2) w.record = [w.record[0] + 1, 4];
-    w.matches[`NA1_${n}`] = match(['p-u1'], extra);
+    finishGame(w, n, ['u1'], extra);
     const before = w.gold('u1');
-    await runs(4, () => Promise.all([minute(w), minute(w)]));
+    await runs(2, () => Promise.all([round(w), round(w)]));
     paid.push(w.gold('u1') - before);
   }
   assert.deepEqual(paid, [150, 0, 150, 150, 150, 150, 75]);
@@ -616,13 +605,11 @@ test('loss messages: staff manage them, and one is posted per real loss', async 
   assert.equal(typing.data.choices.length, 1);
 
   const play = async (id, extra, record) => {
-    w.games['p-u1'] = game(id, ['p-u1']);
-    await minute(w);
-    w.games = {};
     w.record = record;
     w.matches[`NA1_${id}`] = match(['p-u1'], extra);
-    await Promise.all([minute(w), minute(w)]);
-    await minute(w);
+    await Promise.all([five(w), five(w)]);
+    await Promise.all([report(w), report(w)]);
+    await round(w);
   };
   await play(1, { win: false }, [6, 5]);
   assert.equal(w.chat.length, 1);

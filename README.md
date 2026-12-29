@@ -12,8 +12,7 @@ Cloudflare's free plan.
   profile icon. Your rank role then follows your real rank.
 - **Leaderboard.** One message that redraws itself with a podium, rank crests, win rates and LP
   gained this week.
-- **Live games and results.** Posts when a member starts a Solo/Duo game, then replaces it with the
-  score and LP change.
+- **Match results.** Posts each finished Solo/Duo game with the score and LP change.
 - **Alerts and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
 - **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
@@ -41,21 +40,22 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 
 | Timer | Work |
 |---|---|
-| Every minute | Check 12 members for live games and post finished results |
 | Every 5 minutes | Refresh 10 members' ranks and roles, then redraw the leaderboard |
+| 2 minutes later | Look up and post the games of anyone whose wins or losses went up |
 | Mondays, 18:00 UTC | Post the weekly recap |
 
 ### Problems worth a look
 
 - **Staying within 50 outgoing calls per run.** That is the free plan's limit, so members are
   checked in rotation, longest wait first. Tests simulate the busiest run and fail if it goes over.
-  ([`live.js`](worker/src/live.js), [`members.js`](worker/src/members.js))
+  ([`results.js`](worker/src/results.js), [`members.js`](worker/src/members.js))
 - **Two people clicking at once.** A party is saved only if nobody changed it in the meantime;
   otherwise the click is tried again on the new version. ([`party.js`](worker/src/party.js))
 - **Never announcing twice.** A game is recorded before it is posted, and only the refresh that saw
   the old rank announces a change, even when two timers overlap.
-- **LP that arrives late.** Riot can publish a match before the new LP. The bot compares games
-  played and waits a few minutes rather than show a wrong number.
+- **Finding games without watching for them.** The rank refresh notices when someone's win or loss
+  total moves, so the bot only looks up matches that exist. If two games finished at once, it leaves
+  the LP change out rather than show a wrong number.
 - **Streaks that survive missed games.** The bot compares season totals instead of only counting games
   it saw, and starts again if it cannot tell the order. ([`streaks.js`](worker/src/streaks.js))
 - **Noticing silence.** Cloudflare can stop a run before it reports an error, so the two frequent
@@ -68,9 +68,10 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - Tokens live in Cloudflare secrets and a local `.env` that Git ignores.
 - Roles members can get for themselves are checked for moderator permissions during setup.
 - Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
-- `/privacy` hides a member's live games and results. The bot then stops checking for them at all.
-- `/unlink` deletes a member's stored League data, including loss messages written for them. With `everything: True` it also deletes their gold,
-  shop roles and parties. Messages already posted stay in Discord.
+- `/privacy` hides a member's results. The bot then stops looking up their games at all.
+- `/unlink` deletes a member's stored League data, including loss messages written for them. With
+  `everything: True` it also deletes their gold, shop roles and parties. Messages already posted stay
+  in Discord.
 
 ## Project layout
 
@@ -121,6 +122,11 @@ for NA; other regions need the two hosts in [`api.js`](worker/src/api.js) change
 
 Save the new key in `.env`, then run `npx wrangler secret put RIOT_API_KEY` from `worker/` and paste
 it. Members do not need to link again.
+
+**Replace a deleted channel**
+
+Create a channel with the same name as in `server.config.js`, or run `npm run setup`. Then run
+`npm run prepare-worker` and `npm run deploy`.
 
 ## License and legal
 

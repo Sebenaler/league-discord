@@ -6,6 +6,8 @@ const isMilestone = (n) => [3, 5, 7].includes(n) || (n >= 10 && n % 5 === 0);
 export function nextStreak(before, won, total) {
   const same = won ? 'wins' : 'losses';
   const other = won ? 'losses' : 'wins';
+  // Already counted, when several games were found together.
+  if (before && total.wins === before.wins && total.losses === before.losses && Math.sign(before.streak) === (won ? 1 : -1)) return before;
   const added = before ? total[same] - before[same] : 1;
   // If the other total moved too, games were missed and their order is unknown: start again.
   const unbroken = before && added >= 1 && total[other] === before[other];
