@@ -135,7 +135,9 @@ async function activate(guild, app) {
   const rankIds = new Set(config.ranks.map((r) => guild.roles.cache.find((x) => x.name === r.name)?.id));
   const givesRank = (p) => p.options.some((o) => o.roles.some((r) => rankIds.has(r.id)));
   const keep = onboarding.prompts.filter((p) => !givesRank(p));
-  const edit = { defaultChannels: [...new Set([...onboarding.defaultChannels.keys(), ...publicChannels(guild)])] };
+  // Discord still lists deleted channels here, but refuses to save them.
+  const shown = [...onboarding.defaultChannels.keys()].filter((id) => guild.channels.cache.has(id));
+  const edit = { defaultChannels: [...new Set([...shown, ...publicChannels(guild)])] };
   if (keep.size < onboarding.prompts.size) edit.prompts = keep;
   await guild.editOnboarding(edit);
   console.log('+ rank question removed from the role picker');
