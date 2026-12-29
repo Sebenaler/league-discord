@@ -87,7 +87,7 @@ async function prepare(guild, app) {
   await writeFile(new URL('../worker/src/ids.json', import.meta.url), `${JSON.stringify({
     guildId: guild.id, appId: app.id, publicKey,
     leaderboardChannelId: channel.id, leaderboardMessageId: message.id, ddragon, rankRoles, shop, crests,
-    liveChannelId: textId('live-games'), resultsChannelId: textId('match-results'),
+    resultsChannelId: textId('match-results'),
     ownerId: guild.ownerId, staffChannelId: textId(config.staffChannel),
     chatChannelId: textId(config.chatChannel), lfgChannelId: textId(config.lfgChannel),
     queuePingId: guild.roles.cache.find((r) => r.name === config.lfgRole.name).id,
@@ -105,8 +105,8 @@ async function activate(guild, app) {
       options: [{ type: 3, name: 'riot_id', description: 'Your Riot ID, like Name#NA1', required: true, max_length: 40 }] },
     { name: 'unlink', description: 'Remove your League account and its stored data', options: [
       { type: 5, name: 'everything', description: 'Also delete your gold, shop roles and parties' }] },
-    { name: 'privacy', description: 'Choose whether the server sees your live games and results', options: [
-      { type: 3, name: 'live_games', description: 'Hidden games do not earn gold', required: true,
+    { name: 'privacy', description: 'Choose whether the server sees your Solo/Duo results', options: [
+      { type: 3, name: 'results', description: 'Hidden games do not earn gold', required: true,
         choices: [{ name: 'Show', value: 'show' }, { name: 'Hide', value: 'hide' }] }] },
     { name: 'lfg', description: 'Find players for a game', options: [
       { type: 3, name: 'mode', description: 'What are you playing?', required: true,

@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS members (
   wins INTEGER NOT NULL DEFAULT 0,
   losses INTEGER NOT NULL DEFAULT 0,
   checked_at INTEGER NOT NULL DEFAULT 0,
-  live_checked_at INTEGER NOT NULL DEFAULT 0,
   avatar TEXT
 );
 CREATE TABLE IF NOT EXISTS pending (
@@ -28,17 +27,19 @@ CREATE TABLE IF NOT EXISTS parties (
 CREATE TABLE IF NOT EXISTS wallets (
   discord_id TEXT PRIMARY KEY, gold INTEGER NOT NULL DEFAULT 500, daily TEXT
 );
-CREATE TABLE IF NOT EXISTS live_games (
-  id TEXT PRIMARY KEY, players TEXT NOT NULL, message_id TEXT,
-  started_at INTEGER NOT NULL, tried_at INTEGER NOT NULL DEFAULT 0,
-  tries INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0
+-- Members with ranked games to look up. games and score: where they stood before them.
+CREATE TABLE IF NOT EXISTS due (
+  discord_id TEXT PRIMARY KEY, games INTEGER NOT NULL, score INTEGER,
+  since INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0
 );
+-- Games already posted, so none counts twice.
+CREATE TABLE IF NOT EXISTS results (id TEXT PRIMARY KEY, ended_at INTEGER NOT NULL);
 -- One row per timer, plus 'riot' for the API key. alerted: staff have been told.
 CREATE TABLE IF NOT EXISTS health (
   job TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0,
   last_ok INTEGER NOT NULL DEFAULT 0, alerted INTEGER NOT NULL DEFAULT 0
 );
--- Members who chose to hide their live games. They are never checked or posted.
+-- Members who chose to hide their results. Their games are never looked up or posted.
 CREATE TABLE IF NOT EXISTS hide_live (discord_id TEXT PRIMARY KEY);
 -- streak: wins in a row, or losses in a row as a negative number. wins and losses
 -- are the season totals at that point, which show whether any games were missed.

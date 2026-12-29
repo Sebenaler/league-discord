@@ -3,13 +3,14 @@ import { mention } from './ui.js';
 
 // How many failures in a row before staff are told, so brief hiccups stay quiet.
 const JOBS = {
-  riot: { limit: 3, bad: 'Riot is rejecting the API key, so ranks and live games have stopped updating. Get a new key at <https://developer.riotgames.com> and replace it using the steps in the README.', good: 'Riot is accepting the API key again.' },
+  riot: { limit: 3, bad: 'Riot is rejecting the API key, so ranks and results have stopped updating. Get a new key at <https://developer.riotgames.com> and replace it using the steps in the README.', good: 'Riot is accepting the API key again.' },
   refresh: { limit: 3, bad: 'The leaderboard refresh is not working.', good: 'The leaderboard refresh is working again.' },
-  live: { limit: 5, bad: 'Live game tracking is not working.', good: 'Live game tracking is working again.' },
+  results: { limit: 3, bad: 'Posting match results is not working.', good: 'Match results are working again.' },
+  channels: { limit: 1, bad: 'A channel the bot needs was deleted:', good: 'Every channel the bot needs is there again.' },
   weekly: { limit: 1, bad: 'The weekly recap failed.', good: 'The weekly recap is working again.' },
 };
 // Cloudflare can stop a run before it can report anything, so the two frequent timers watch each other.
-const WATCHED = ['refresh', 'live'];
+const WATCHED = ['refresh', 'results'];
 const SILENT = 20 * 60_000;
 
 const isKeyError = (e) => e?.service === 'Riot' && [401, 403].includes(e.status);
@@ -17,7 +18,7 @@ const isKeyError = (e) => e?.service === 'Riot' && [401, 403].includes(e.status)
 export function createHealth(ids) {
   // Runs a timer's work and records how it went. `note` lets the work report each Riot lookup.
   async function watch(env, job, work) {
-    let ok = 0, failed = 0, keyRejected = false, error = null;
+    let ok = 0, failed = 0, keyRejected = false, error = null, gone = null;
     const note = {
       ok: () => { ok++; },
       fail: (e) => {
@@ -25,6 +26,7 @@ export function createHealth(ids) {
         error = e;
         keyRejected ||= isKeyError(e);
       },
+      gone: (names) => { gone = names; },
     };
     let thrown = null;
     try {
@@ -36,15 +38,16 @@ export function createHealth(ids) {
     const outcomes = { [job]: keyRejected || !(thrown || (failed && !ok)) };
     if (keyRejected) outcomes.riot = false;
     else if (ok) outcomes.riot = true;
+    if (gone) outcomes.channels = !gone.length;
     try {
-      await record(env, outcomes, error);
+      await record(env, outcomes, error, gone);
     } catch (e) {
       console.error(`health: ${e.message}`);
     }
     if (thrown) throw thrown; // still shows as an error in Cloudflare
   }
 
-  async function record(env, outcomes, error) {
+  async function record(env, outcomes, error, gone) {
     const now = Date.now();
     const { results } = await env.DB.prepare('SELECT * FROM health').all();
     const before = Object.fromEntries(results.map((r) => [r.job, r]));
@@ -70,6 +73,7 @@ export function createHealth(ids) {
     const lines = mine.map(({ job, bad, silent }) => {
       if (!bad) return `✅ ${JOBS[job].good}`;
       const why = silent ? 'It has not finished a run in 20 minutes. Check the Worker\'s logs in Cloudflare.'
+        : job === 'channels' ? `${gone.join(', ')}. Create it again, then follow "Replace a deleted channel" in the README.`
         : job !== 'riot' && error ? `\`${String(error.message).replaceAll('`', "'").slice(0, 200)}\`` : '';
       return `⚠️ ${JOBS[job].bad} ${why}`.trim();
     });
@@ -85,5 +89,18 @@ export function createHealth(ids) {
     }
   }
 
-  return { watch };
+  // A deleted channel only fails when there is something to post, so look for it instead.
+  async function checkChannels(env, note) {
+    try {
+      const there = new Set((await discord(env, 'GET', `/guilds/${ids.guildId}/channels`)).map((c) => c.id));
+      note.gone(Object.entries({
+        leaderboard: ids.leaderboardChannelId, 'match results': ids.resultsChannelId, 'main chat': ids.chatChannelId,
+        'looking for group': ids.lfgChannelId, 'staff chat': ids.staffChannelId,
+      }).filter(([, id]) => !there.has(id)).map(([name]) => name));
+    } catch (e) {
+      console.error(e.message);
+    }
+  }
+
+  return { watch, checkChannels };
 }

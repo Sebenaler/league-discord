@@ -4,6 +4,8 @@ import { rankAlert, score } from './reports.js';
 
 // The free plan allows 50 outgoing calls per run. A member needs at most 4.
 const PER_RUN = 10;
+// Riot can update a rank a few minutes after the game ends.
+const RANK_DELAY = 10 * 60_000;
 
 export function createMembers(ids) {
   const rankRoleIds = Object.values(ids.rankRoles);
@@ -30,19 +32,10 @@ export function createMembers(ids) {
     if (next.length < roles.length) await discord(env, 'PATCH', path, { roles: next });
   }
 
-  // Takes a member out of every list of players in a table.
-  const removeFromPlayers = (env, table, idPath, discordId) => env.DB.prepare(`UPDATE ${table} SET players = (
-      SELECT json_group_array(${idPath ? 'json(value)' : 'value'}) FROM json_each(players) WHERE ${idPath || 'value'} != ?1)
-    WHERE EXISTS (SELECT 1 FROM json_each(players) WHERE ${idPath || 'value'} = ?1)`).bind(discordId);
-
-  const removeFromLive = (env, discordId) =>
-    removeFromPlayers(env, 'live_games', "json_extract(value, '$.id')", discordId);
-
   // Deletes everything stored about a member's League account.
   const forget = (env, discordId) => env.DB.batch([
-    ...['members', 'pending', 'week_start', 'hide_live', 'streaks'].map((table) => env.DB
+    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due'].map((table) => env.DB
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
-    removeFromLive(env, discordId),
   ]);
 
   // Deletes what is left: gold, shop roles and parties. The roles go first, because
@@ -53,24 +46,23 @@ export function createMembers(ids) {
       ...['wallets', 'titles', 'boosts'].map((table) => env.DB
         .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
       env.DB.prepare('DELETE FROM parties WHERE host = ?').bind(discordId),
-      removeFromPlayers(env, 'parties', '', discordId),
+      env.DB.prepare(`UPDATE parties SET players = (SELECT json_group_array(value) FROM json_each(players) WHERE value != ?1)
+        WHERE EXISTS (SELECT 1 FROM json_each(players) WHERE value = ?1)`).bind(discordId),
     ]);
   }
 
   async function postLeaderboard(env) {
-    const [{ results: members }, { results: starts }, { results: games }, { results: worn }] = await env.DB.batch([
+    const [{ results: members }, { results: starts }, { results: worn }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members'),
       env.DB.prepare('SELECT * FROM week_start WHERE score IS NOT NULL'),
-      env.DB.prepare('SELECT players FROM live_games WHERE done = 0'),
       env.DB.prepare('SELECT * FROM titles WHERE worn = 1'),
     ]);
     const start = new Map(starts.map((w) => [w.discord_id, w.score]));
     const gains = new Map(members.filter((m) => m.tier && start.has(m.discord_id))
       .map((m) => [m.discord_id, score(m) - start.get(m.discord_id)]));
-    const playing = new Set(games.flatMap((g) => JSON.parse(g.players).map((p) => p.id)));
     await discord(env, 'PATCH',
       `/channels/${ids.leaderboardChannelId}/messages/${ids.leaderboardMessageId}`,
-      leaderboardMessage(members, { crests: ids.crests, gains, playing, titles: titleNames(ids, worn) }));
+      leaderboardMessage(members, { crests: ids.crests, gains, titles: titleNames(ids, worn) }));
   }
 
   // Returns { rank, alert }, or null if there is nothing to report.
@@ -96,10 +88,20 @@ export function createMembers(ids) {
       }
       console.error(e.message); // still save the rank
     }
-    // Two refreshes can overlap. Only the one that sees the old rank announces the change.
-    const { meta } = await env.DB.prepare(`UPDATE members SET tier=?, division=?, lp=?, wins=?, losses=?, avatar=?
-      WHERE discord_id=? AND puuid=? AND tier IS ? AND division IS ?`)
-      .bind(rank.tier, rank.division, rank.lp, rank.wins, rank.losses, avatar, m.discord_id, m.puuid, m.tier, m.division).run();
+    // Two refreshes can overlap. Only the one that sees the old numbers notes the new
+    // games for results.js, and only the one that sees the old rank announces the change.
+    const played = rank.wins + rank.losses > m.wins + m.losses;
+    const saved = await env.DB.batch([
+      ...(played ? [env.DB.prepare(`INSERT INTO due (discord_id, games, score, since)
+        SELECT discord_id, wins + losses, ?, ? FROM members WHERE discord_id = ? AND puuid = ? AND wins = ? AND losses = ?
+          AND discord_id NOT IN (SELECT discord_id FROM hide_live)
+        ON CONFLICT (discord_id) DO UPDATE SET tries = 0`)
+        .bind(score(m), m.checked_at - RANK_DELAY, m.discord_id, m.puuid, m.wins, m.losses)] : []),
+      env.DB.prepare(`UPDATE members SET tier=?, division=?, lp=?, wins=?, losses=?, avatar=?
+        WHERE discord_id=? AND puuid=? AND tier IS ? AND division IS ?`)
+        .bind(rank.tier, rank.division, rank.lp, rank.wins, rank.losses, avatar, m.discord_id, m.puuid, m.tier, m.division),
+    ]);
+    const { meta } = saved.at(-1);
     return { rank, alert: meta.changes ? rankAlert(m, rank) : null };
   }
 
@@ -126,5 +128,5 @@ export function createMembers(ids) {
     return news;
   }
 
-  return { syncRole, removeFromLive, forget, forgetExtras, postLeaderboard, refreshMember, refresh };
+  return { syncRole, forget, forgetExtras, postLeaderboard, refreshMember, refresh };
 }
