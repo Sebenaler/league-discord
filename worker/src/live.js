@@ -1,5 +1,6 @@
 import { discord, getLiveGame, getMatch } from './api.js';
 import { openWallet, reward } from './gold.js';
+import { lossMessage } from './losses.js';
 import { formatRank, titleNames } from './ranks.js';
 import { score } from './reports.js';
 import { nextStreak, streakAlert } from './streaks.js';
@@ -73,8 +74,8 @@ export function createLive(ids, champions) {
     return saved.at(-1).meta.changes > 0;
   }
 
-  // Returns any rank and streak alerts.
-  async function finish(env, game, match, members, streaks, boosts, refreshMember) {
+  // Returns any rank and streak alerts, and custom loss messages.
+  async function finish(env, game, match, members, streaks, boosts, lossMessages, refreshMember) {
     const alerts = [];
     const rows = [];
     let waiting = false;
@@ -101,9 +102,13 @@ export function createLive(ids, champions) {
       return alerts;
     }
     if (!await payAndClose(env, game, rows)) return alerts;
-    for (const { id, streak, boosted } of rows) {
+    for (const { id, stats, streak, boosted } of rows) {
       if (boosted) boosts.set(id, boosts.get(id) - 1);
-      if (!streak) continue;
+      if (!streak) continue; // a remake
+      if (!stats.win) {
+        const custom = lossMessage(lossMessages, members.get(id), stats, champ(stats.championId), streak.streak);
+        if (custom) alerts.push(custom);
+      }
       const alert = streakAlert(id, streaks.get(id), streak);
       if (alert) alerts.push(alert);
       streaks.set(id, streak);
@@ -114,12 +119,13 @@ export function createLive(ids, champions) {
   }
 
   async function track(env, refreshMember, note) {
-    const [{ results: all }, { results: open }, { results: saved }, { results: worn }, { results: boosted }] = await env.DB.batch([
+    const [{ results: all }, { results: open }, { results: saved }, { results: worn }, { results: boosted }, { results: lossMessages }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members WHERE discord_id NOT IN (SELECT discord_id FROM hide_live) ORDER BY live_checked_at'),
       env.DB.prepare('SELECT * FROM live_games WHERE done = 0 ORDER BY tried_at'),
       env.DB.prepare('SELECT * FROM streaks'),
       env.DB.prepare('SELECT * FROM titles WHERE worn = 1'),
       env.DB.prepare('SELECT * FROM boosts WHERE games > 0'),
+      env.DB.prepare('SELECT * FROM loss_messages'),
     ]);
     if (!all.length && !open.length) return [];
     const now = Date.now();
@@ -179,7 +185,7 @@ export function createLive(ids, champions) {
         const match = await getMatch(env, game.id);
         if (match) {
           results++;
-          alerts.push(...await finish(env, game, match, members, streaks, boosts, refreshMember));
+          alerts.push(...await finish(env, game, match, members, streaks, boosts, lossMessages, refreshMember));
         } else if (game.started_at < now - GIVE_UP) {
           results++;
           await markDone(env, game);

@@ -16,6 +16,9 @@ Cloudflare's free plan.
   score and LP change.
 - **Alerts and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
+- **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
+  posts a random one in chat when they lose a Solo/Duo game. Messages can use `{player}`,
+  `{champion}`, `{kda}`, `{deaths}` and `{streak}`. The player must have linked their account.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
   from ranked games and `/daily`, to spend in `/shop`
   on titles, double gold and roasts.
@@ -66,7 +69,7 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - Roles members can get for themselves are checked for moderator permissions during setup.
 - Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
 - `/privacy` hides a member's live games and results. The bot then stops checking for them at all.
-- `/unlink` deletes a member's stored League data. With `everything: True` it also deletes their gold,
+- `/unlink` deletes a member's stored League data, including loss messages written for them. With `everything: True` it also deletes their gold,
   shop roles and parties. Messages already posted stay in Discord.
 
 ## Project layout
