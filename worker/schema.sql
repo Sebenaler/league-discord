@@ -54,3 +54,7 @@ CREATE TABLE IF NOT EXISTS titles (
 );
 -- How many more ranked games pay double.
 CREATE TABLE IF NOT EXISTS boosts (discord_id TEXT PRIMARY KEY, games INTEGER NOT NULL);
+-- Custom messages for when a player loses a ranked game. One is picked at random.
+CREATE TABLE IF NOT EXISTS loss_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, riot_id TEXT NOT NULL COLLATE NOCASE, message TEXT NOT NULL
+);

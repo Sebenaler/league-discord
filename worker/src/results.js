@@ -1,5 +1,6 @@
 import { discord, getMatch, getMatchIds } from './api.js';
 import { openWallet, reward } from './gold.js';
+import { lossMessage } from './losses.js';
 import { formatRank, titleNames } from './ranks.js';
 import { score } from './reports.js';
 import { nextStreak, streakAlert } from './streaks.js';
@@ -78,14 +79,15 @@ export function createResults(ids, champions, { refreshMember }) {
   }
 
   // Finds and posts the games behind each win or loss that the rank refresh noticed.
-  // Returns any rank and streak alerts.
+  // Returns any rank and streak alerts, and custom loss messages.
   async function report(env, note) {
-    const [{ results: visible }, { results: due }, { results: saved }, { results: worn }, { results: boosted }] = await env.DB.batch([
+    const [{ results: visible }, { results: due }, { results: saved }, { results: worn }, { results: boosted }, { results: lossMessages }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members WHERE discord_id NOT IN (SELECT discord_id FROM hide_live)'),
       env.DB.prepare('SELECT * FROM due ORDER BY tries, since'),
       env.DB.prepare('SELECT * FROM streaks'),
       env.DB.prepare('SELECT * FROM titles WHERE worn = 1'),
       env.DB.prepare('SELECT * FROM boosts WHERE games > 0'),
+      env.DB.prepare('SELECT * FROM loss_messages'),
     ]);
     const members = new Map(visible.map((m) => [m.discord_id, m]));
     const before = new Map(due.map((d) => [d.discord_id, d]));
@@ -157,8 +159,12 @@ export function createResults(ids, champions, { refreshMember }) {
             gold: reward(stats) * (double ? 2 : 1), streak: nextStreak(streaks.get(who), stats.win, after) });
         }
         if (!await payAndRecord(env, id, ended.get(id), rows)) continue;
-        for (const { id: who, streak, boosted: used } of rows) {
+        for (const { id: who, stats, streak, boosted: used } of rows) {
           if (used) boosts.set(who, boosts.get(who) - 1);
+          if (!stats.win) {
+            const custom = lossMessage(lossMessages, members.get(who), stats, champ(stats.championId), streak.streak);
+            if (custom) alerts.push(custom);
+          }
           const alert = streakAlert(who, streaks.get(who), streak);
           if (alert) alerts.push(alert);
           streaks.set(who, streak);
