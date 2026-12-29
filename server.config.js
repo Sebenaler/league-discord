@@ -42,14 +42,15 @@ export const lanes = [
 // People opt in to be pinged for games. Members can @mention it themselves.
 export const lfgRole = { name: 'Queue Ping', color: 0x0ac8b9, mentionable: true };
 
-// Bought with gold in /shop. Cosmetic only.
+// Titles bought with gold in /shop. The color shows on the member's name if the role is above
+// their rank; `npm run prepare-worker` moves it there when the bot's own role is high enough.
 export const shop = [
-  { name: 'Certified Inter', price: 500 },
-  { name: '0/10 Power Spike', price: 750 },
-  { name: 'Baron Thief', price: 1000 },
-  { name: 'Jungle Diff', price: 1500 },
-  { name: 'Hardstuck and Proud', price: 2500 },
-  { name: "Faker's Alt Account", price: 5000 },
+  { name: 'Certified Inter', price: 500, color: 0xe74c3c },
+  { name: '0/10 Power Spike', price: 750, color: 0xe67e22 },
+  { name: 'Baron Thief', price: 1000, color: 0xb14bf4 },
+  { name: 'Jungle Diff', price: 1500, color: 0x2ecc71 },
+  { name: 'Hardstuck and Proud', price: 2500, color: 0xff6fb5 },
+  { name: "Faker's Alt Account", price: 5000, color: 0xff2e4d },
 ];
 
 export const rulesChannel = 'rules';

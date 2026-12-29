@@ -46,3 +46,10 @@ CREATE TABLE IF NOT EXISTS streaks (
   discord_id TEXT PRIMARY KEY, streak INTEGER NOT NULL,
   wins INTEGER NOT NULL, losses INTEGER NOT NULL
 );
+-- Shop titles a member owns. At most one is worn.
+CREATE TABLE IF NOT EXISTS titles (
+  discord_id TEXT NOT NULL, role_id TEXT NOT NULL, worn INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (discord_id, role_id)
+);
+-- How many more ranked games pay double.
+CREATE TABLE IF NOT EXISTS boosts (discord_id TEXT PRIMARY KEY, games INTEGER NOT NULL);

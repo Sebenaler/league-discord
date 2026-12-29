@@ -14,7 +14,7 @@ const ids = {
   leaderboardChannelId: 'c', leaderboardMessageId: 'm', ddragon: '1.1.1',
   rankRoles: Object.fromEntries([...TIERS.map(title), 'Unranked'].map((n) => [n, `role-${n}`])),
 };
-Object.assign(ids, { chatChannelId: 'chat', lfgChannelId: 'lfg', queuePingId: 'ping', staffChannelId: 'staff', ownerId: 'owner', liveChannelId: 'live', resultsChannelId: 'results', crests: { GOLD: '<:g:1>' }, shop: [{ id: 'silly', name: 'Silly', price: 300 }] });
+Object.assign(ids, { chatChannelId: 'chat', lfgChannelId: 'lfg', queuePingId: 'ping', staffChannelId: 'staff', ownerId: 'owner', liveChannelId: 'live', resultsChannelId: 'results', crests: { GOLD: '<:g:1>' }, shop: [{ id: 'silly', name: 'Silly', price: 300 }, { id: 'fancy', name: 'Hardstuck and Proud', price: 200 }] });
 const champions = [{ key: 103, id: 'Ahri', name: 'Ahri', title: 'x', tags: ['Mage'] }];
 const app = createApp(ids, champions);
 
@@ -66,8 +66,10 @@ function world() {
       if (w.staffFails) return new Response('', { status: 500 });
       w.staff.push(body); return Response.json({});
     }
-    if (u.pathname.endsWith('/channels/chat/messages')) { w.chat.push(body); return Response.json({}); }
-    if (init.method === 'PUT') { if (w.putFails) return new Response('', { status: 403 }); return new Response(null, { status: 204 }); }
+    if (u.pathname.endsWith('/channels/chat/messages')) {
+      if (w.chatFails) return new Response('', { status: 500 });
+      w.chat.push(body); return Response.json({});
+    }
     if (u.pathname.includes('/messages/')) { w.board = body; return Response.json({}); }
     const user = u.pathname.split('/').at(-1);
     if (!w.roles[user]) return new Response('', { status: 404 });
@@ -189,7 +191,7 @@ test('board sorts correctly and fits Discord limits', () => {
   assert.match(JSON.stringify(leaderboardMessage([])), /Unclaimed/);
   const id = '1'.repeat(19);
   const long = leaderboardMessage(Array.from({ length: 60 }, () => ({ ...m(id, 'GRANDMASTER', 'I', 1000), wins: 1000, losses: 1000 })),
-    { crests: { GRANDMASTER: `<:rank_grandmaster:${id}>` }, gains: new Map([[id, 1000]]), playing: new Set([id]) });
+    { crests: { GRANDMASTER: `<:rank_grandmaster:${id}>` }, gains: new Map([[id, 1000]]), playing: new Set([id]), titles: new Map([[id, 'Hardstuck and Proud']]) });
   let total = 0, count = 0;
   const walk = (c) => { count++; total += c.content?.length ?? 0; c.components?.forEach(walk); if (c.accessory) walk(c.accessory); };
   long.components.forEach(walk);
@@ -239,21 +241,12 @@ test('lfg: fills once, pings the party, and only the host closes it', async () =
   assert.equal((await w.click('a', `lfg:close:${id}`)).type, 7);
 });
 
-test('gold: daily once, shop charges once and refunds on failure, champ works', async () => {
+test('gold: daily once, and champ works', async () => {
   const w = world();
   await w.cmd('u', 'daily');
   assert.match((await w.cmd('u', 'daily')).data.content, /already claimed/);
   assert.equal(w.gold('u'), 600);
-  w.putFails = true;
-  assert.match((await w.click('u', 'shop:buy', false, ['silly'])).data.content, /refunded/);
-  assert.equal(w.gold('u'), 600);
-  w.putFails = false;
-  await w.click('u', 'shop:buy', false, ['silly']);
-  assert.equal(w.gold('u'), 300);
-  await w.click('u', 'shop:buy', false, ['silly']);
-  assert.match((await w.click('u', 'shop:buy', false, ['silly'])).data.content, /You need 300/);
-  assert.equal((await w.cmd('u', 'shop')).data.components.length, 1);
-  assert.match((await w.cmd('u', 'gold')).data.embeds[0].title, /0 gold/);
+  assert.match((await w.cmd('u', 'gold')).data.embeds[0].title, /600 gold/);
   assert.match((await w.cmd('u', 'champ', { class: 'Mage' })).data.embeds[0].title, /Ahri/);
 });
 
@@ -351,6 +344,8 @@ test('unlink removes League data; everything removes the rest', async () => {
   await w.privacy(me, 'show');
   w.db.prepare('INSERT INTO streaks VALUES (?, 2, 1, 1)').run(me);
   await w.cmd(me, 'daily');
+  w.db.prepare("INSERT INTO titles VALUES (?, 'silly', 1)").run(me);
+  w.db.prepare('INSERT INTO boosts VALUES (?, 5)').run(me);
   await w.cmd(me, 'lfg', { mode: 'ARAM' });
   const theirs = (await w.cmd(friend, 'lfg', { mode: 'ARAM' })).data.components[0].components[0].custom_id;
   await w.click(me, theirs);
@@ -360,7 +355,7 @@ test('unlink removes League data; everything removes the rest', async () => {
   w.db.prepare("INSERT INTO live_games (id, players, started_at, done) VALUES ('old', ?, 1, 1)").run(JSON.stringify([{ id: me, score: 1 }]));
 
   await w.unlink(me);
-  assert.deepEqual(tablesWith(w, me).sort(), ['parties', 'wallets']);
+  assert.deepEqual(tablesWith(w, me).sort(), ['boosts', 'parties', 'titles', 'wallets']);
   assert.deepEqual(w.roles[me], ['mod', 'silly']);
   assert.ok(!JSON.stringify(w.edited).includes(me) && JSON.stringify(w.edited).includes(friend));
 
@@ -529,4 +524,73 @@ test('streaks: announced once in chat, skipped for remakes, and forgotten when h
   assert.match(w.chat[0].content, /3 in a row/);
   await w.privacy('u1', 'hide');
   assert.equal(streak(), undefined);
+});
+
+const setGold = (w, user, gold) => w.db.prepare('INSERT OR REPLACE INTO wallets (discord_id, gold) VALUES (?, ?)').run(user, gold);
+const lastReply = (w) => w.replies.at(-1).content;
+
+test('titles: bought once, worn one at a time, and shown on the board and in game posts', async () => {
+  const w = world();
+  add(w, 'u1', 'GOLD');
+  setGold(w, 'u1', 600);
+  await w.click('u1', 'shop:title', false, ['silly']);
+  assert.equal(w.gold('u1'), 300);
+  assert.deepEqual(w.roles.u1, ['mod', 'silly']);
+  assert.match(JSON.stringify(w.board), /\*Silly\*/);
+  await w.click('u1', 'shop:title', false, ['fancy']);
+  assert.deepEqual(w.roles.u1, ['mod', 'fancy']);
+  assert.equal(w.gold('u1'), 100);
+  await w.click('u1', 'shop:title', false, ['silly']); // already owned, so free
+  assert.equal(w.gold('u1'), 100);
+  assert.deepEqual(w.roles.u1, ['mod', 'silly']);
+  assert.match(JSON.stringify(await w.cmd('u1', 'shop')), /Wearing it.*Owned/);
+  w.games['p-u1'] = game(1, ['p-u1']);
+  await minute(w);
+  assert.match(w.live[0].embeds[0].description, /<@u1> \(\*Silly\*\) as/);
+  w.games = {};
+  w.record = [7, 4];
+  w.matches.NA1_1 = match(['p-u1']);
+  await runs(4, () => minute(w));
+  assert.match(w.results[0].embeds[0].description, /\(\*Silly\*\) as/);
+  await w.click('u1', 'shop:title', false, ['silly']);
+  assert.ok(!w.roles.u1.includes('silly'));
+  setGold(w, 'u2', 10);
+  await w.click('u2', 'shop:title', false, ['silly']);
+  assert.match(lastReply(w), /costs 300 gold and you have 10/);
+  setGold(w, 'u2', 900);
+  await Promise.all([w.click('u2', 'shop:title', false, ['silly']), w.click('u2', 'shop:title', false, ['silly'])]);
+  assert.equal(w.gold('u2'), 600);
+});
+
+test('double gold covers exactly the games bought, and not remakes', async () => {
+  const w = world();
+  add(w, 'u1', 'GOLD');
+  setGold(w, 'u1', 200);
+  await w.click('u1', 'shop:boost');
+  assert.equal(w.gold('u1'), 0);
+  const paid = [];
+  for (let n = 1; n <= 7; n++) {
+    const extra = n === 2 ? { gameEndedInEarlySurrender: true } : {};
+    w.games['p-u1'] = game(n, ['p-u1']);
+    await minute(w);
+    w.games = {};
+    if (n !== 2) w.record = [w.record[0] + 1, 4];
+    w.matches[`NA1_${n}`] = match(['p-u1'], extra);
+    const before = w.gold('u1');
+    await runs(4, () => Promise.all([minute(w), minute(w)]));
+    paid.push(w.gold('u1') - before);
+  }
+  assert.deepEqual(paid, [150, 0, 150, 150, 150, 150, 75]);
+});
+
+test('roasts are posted without a ping, and refunded if they cannot be', async () => {
+  const w = world();
+  setGold(w, 'u1', 300);
+  await w.click('u1', 'shop:roast', false, ['u2']);
+  assert.match(w.chat[0].content, /<@u2>[^]*Paid for by <@u1>/);
+  assert.deepEqual(w.chat[0].allowed_mentions, { parse: [] });
+  w.chatFails = true;
+  await w.click('u1', 'shop:roast', false, ['u2']);
+  assert.equal(w.gold('u1'), 150);
+  assert.match(lastReply(w), /refunded/);
 });

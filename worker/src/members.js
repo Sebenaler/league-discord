@@ -1,5 +1,5 @@
 import { discord, getAccount, getSoloRank } from './api.js';
-import { leaderboardMessage, title } from './ranks.js';
+import { leaderboardMessage, title, titleNames } from './ranks.js';
 import { rankAlert, score } from './reports.js';
 
 // The free plan allows 50 outgoing calls per run. A member needs at most 4.
@@ -50,17 +50,19 @@ export function createMembers(ids) {
   async function forgetExtras(env, discordId) {
     await removeRoles(env, discordId, shopRoleIds);
     await env.DB.batch([
-      env.DB.prepare('DELETE FROM wallets WHERE discord_id = ?').bind(discordId),
+      ...['wallets', 'titles', 'boosts'].map((table) => env.DB
+        .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
       env.DB.prepare('DELETE FROM parties WHERE host = ?').bind(discordId),
       removeFromPlayers(env, 'parties', '', discordId),
     ]);
   }
 
   async function postLeaderboard(env) {
-    const [{ results: members }, { results: starts }, { results: games }] = await env.DB.batch([
+    const [{ results: members }, { results: starts }, { results: games }, { results: worn }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members'),
       env.DB.prepare('SELECT * FROM week_start WHERE score IS NOT NULL'),
       env.DB.prepare('SELECT players FROM live_games WHERE done = 0'),
+      env.DB.prepare('SELECT * FROM titles WHERE worn = 1'),
     ]);
     const start = new Map(starts.map((w) => [w.discord_id, w.score]));
     const gains = new Map(members.filter((m) => m.tier && start.has(m.discord_id))
@@ -68,7 +70,7 @@ export function createMembers(ids) {
     const playing = new Set(games.flatMap((g) => JSON.parse(g.players).map((p) => p.id)));
     await discord(env, 'PATCH',
       `/channels/${ids.leaderboardChannelId}/messages/${ids.leaderboardMessageId}`,
-      leaderboardMessage(members, { crests: ids.crests, gains, playing }));
+      leaderboardMessage(members, { crests: ids.crests, gains, playing, titles: titleNames(ids, worn) }));
   }
 
   // Returns { rank, alert }, or null if there is nothing to report.
