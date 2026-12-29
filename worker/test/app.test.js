@@ -594,3 +594,51 @@ test('roasts are posted without a ping, and refunded if they cannot be', async (
   assert.equal(w.gold('u1'), 150);
   assert.match(lastReply(w), /refunded/);
 });
+
+test('loss messages: staff manage them, and one is posted per real loss', async () => {
+  const w = world();
+  const run = async (action, options = {}, staff = true) => (await (await w.send({ id: 'i', guild_id: 'g', token: 't', type: 2,
+    member: { user: { id: 'boss' }, permissions: staff ? '8192' : '0' },
+    data: { name: 'lossmessage', options: [{ name: action, type: 1, options: Object.entries(options).map(([name, value]) => ({ name, value })) }] },
+  })).json()).data;
+  const player = 'faker#na1'; // case does not matter
+  const message = '{player} fed on {champion}: {kda}, {streak} in a row {huh}';
+  assert.match((await run('add', { player, message }, false)).content, /Only staff/);
+  assert.match((await run('add', { player: 'nope', message })).content, /Riot ID/);
+  assert.match((await run('add', { player, message })).content, /Added.*[^]*not linked yet/);
+  add(w, 'u1', 'GOLD');
+  w.db.exec("UPDATE members SET division = 'II', wins = 6, losses = 4");
+  assert.doesNotMatch((await run('list', { player })).embeds[0].description, /not linked/);
+
+  const typing = await (await w.send({ guild_id: 'g', type: 4, member: { user: { id: 'boss' }, permissions: '8192' },
+    data: { name: 'lossmessage', options: [{ name: 'add', options: [{ name: 'player', value: 'FAK', focused: true }] }] } })).json();
+  assert.equal(typing.type, 8);
+  assert.equal(typing.data.choices.length, 1);
+
+  const play = async (id, extra, record) => {
+    w.games['p-u1'] = game(id, ['p-u1']);
+    await minute(w);
+    w.games = {};
+    w.record = record;
+    w.matches[`NA1_${id}`] = match(['p-u1'], extra);
+    await Promise.all([minute(w), minute(w)]);
+    await minute(w);
+  };
+  await play(1, { win: false }, [6, 5]);
+  assert.equal(w.chat.length, 1);
+  assert.equal(w.chat[0].content, '💀 <@u1> fed on Ahri: 5/1/9, 1 in a row {huh}');
+  assert.deepEqual(w.chat[0].allowed_mentions, { parse: [] });
+  await play(2, { win: false, gameEndedInEarlySurrender: true }, [6, 5]);
+  await play(3, {}, [7, 5]);
+  assert.equal(w.chat.length, 1);
+
+  assert.match((await run('remove', { number: 99 })).content, /no message/);
+  assert.match((await run('remove', { number: 1 })).content, /Removed/);
+  await play(4, { win: false }, [7, 6]);
+  assert.equal(w.chat.length, 1);
+
+  for (let n = 0; n < 15; n++) await run('add', { player, message });
+  assert.match((await run('add', { player, message })).content, /already has 15/);
+  await w.unlink('u1');
+  assert.equal(w.db.prepare('SELECT count(*) n FROM loss_messages').get().n, 0);
+});

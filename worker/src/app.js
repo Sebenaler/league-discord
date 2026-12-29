@@ -3,6 +3,7 @@ import { daily, gold } from './gold.js';
 import { createHealth } from './health.js';
 import { createLink } from './link.js';
 import { createLive } from './live.js';
+import { lossCommand, suggestPlayers } from './losses.js';
 import { createMembers } from './members.js';
 import { lfg, partyButton } from './party.js';
 import { weeklyRecap } from './reports.js';
@@ -56,8 +57,9 @@ export function createApp(ids, champions) {
       if (kind === 'lfg') return partyButton(env, i, ids, later);
       return null;
     }
+    if (i.type === 4) return suggestPlayers(env, i);
     if (i.type !== 2) return null;
-    const commands = { lfg, gold, daily, shop: shop.open, champ: () => champ(i) };
+    const commands = { lfg, gold, daily, shop: shop.open, lossmessage: lossCommand, champ: () => champ(i) };
     return Object.hasOwn(commands, i.data.name) ? commands[i.data.name](env, i, ids) : null;
   }
 

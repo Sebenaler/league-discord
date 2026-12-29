@@ -2,7 +2,7 @@
 //   npm run prepare-worker             uploads crests, posts the board, writes worker/src/ids.json
 //   npm run activate -- <url>          registers commands and points Discord at the Worker
 import { writeFile } from 'node:fs/promises';
-import { ChannelType, Client, GatewayIntentBits, MessageFlags, Routes } from 'discord.js';
+import { ChannelType, Client, GatewayIntentBits, MessageFlags, PermissionFlagsBits, Routes } from 'discord.js';
 import * as config from '../server.config.js';
 import { isSafeRole, onboardingMessage } from './lib.js';
 import { publicChannels } from './setup.js';
@@ -95,6 +95,8 @@ async function prepare(guild, app) {
   console.log('+ worker/src/ids.json');
 }
 
+const player = { type: 3, name: 'player', description: 'Their Riot ID, like Name#NA1', required: true, max_length: 40, autocomplete: true };
+
 async function activate(guild, app) {
   if (!url?.startsWith('https://')) throw new Error('Give the Worker URL, starting with https://');
   // Discord calls the URL to check it before accepting it.
@@ -115,6 +117,14 @@ async function activate(guild, app) {
     { name: 'gold', description: 'Your gold and the richest members' },
     { name: 'daily', description: 'Claim your free daily gold' },
     { name: 'shop', description: 'Spend gold on titles, double gold and roasts' },
+    { name: 'lossmessage', description: 'Custom messages for when a player loses a ranked game',
+      defaultMemberPermissions: PermissionFlagsBits.ManageMessages, options: [
+        { type: 1, name: 'add', description: 'Add a message. One is picked at random after each loss', options: [player,
+          { type: 3, name: 'message', description: 'Can use {player} {champion} {kda} {deaths} {streak}', required: true, max_length: 200 }] },
+        { type: 1, name: 'list', description: "See a player's messages and their numbers", options: [player] },
+        { type: 1, name: 'remove', description: 'Remove a message', options: [
+          { type: 4, name: 'number', description: 'The number shown by /lossmessage list', required: true }] },
+      ] },
     { name: 'champ', description: 'Get a random champion to play', options: [
       { type: 3, name: 'class', description: 'Limit to one class',
         choices: ['Assassin', 'Fighter', 'Mage', 'Marksman', 'Support', 'Tank'].map((c) => ({ name: c, value: c })) }] },
