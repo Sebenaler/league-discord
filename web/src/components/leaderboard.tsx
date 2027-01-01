@@ -1,9 +1,11 @@
 "use client"; // needs state for the chosen sort
 
+import Link from "next/link";
 import { useState } from "react";
 import { sortPlayers, winRate, type Player, type SortKey } from "@/lib/players";
 import { formatRank } from "@/lib/rank";
 import { Avatar } from "./avatar";
+import { Change } from "./change";
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "rank", label: "Rank" },
@@ -51,10 +53,10 @@ function PlayerRow({ player }: { player: Player }) {
   return (
     <tr>
       <th scope="row" className="px-4 py-3 font-semibold">
-        <span className="flex items-center gap-3">
+        <Link href={`/players/${player.id}`} className="flex items-center gap-3 hover:text-gold">
           <Avatar name={name} url={avatar} />
           <span>{name} <span className="text-sm font-normal text-muted">#{tag}</span></span>
-        </span>
+        </Link>
       </th>
       <td className="px-4 py-3">
         {formatRank(rank)} {rank && <span className="text-sm text-muted">{rank.lp} LP</span>}
@@ -63,9 +65,7 @@ function PlayerRow({ player }: { player: Player }) {
         {rate === null ? "–" : `${Math.round(rate * 100)}%`}{" "}
         {rate !== null && <span className="text-sm text-muted">{wins}W {losses}L</span>}
       </td>
-      <td className={`px-4 py-3 ${weekLp ? (weekLp > 0 ? "text-win" : "text-loss") : ""}`}>
-        {weekLp === null ? "–" : weekLp > 0 ? `+${weekLp}` : weekLp}
-      </td>
+      <td className="px-4 py-3"><Change lp={weekLp} /></td>
     </tr>
   );
 }
