@@ -12,12 +12,16 @@ export type Player = {
   weekLp: number | null; // null if the week's starting rank is unknown
 };
 
-export type Game = {
+export type Champion = { name: string; image: string };
+export type Match = {
   id: string;
   endedAt: number; // milliseconds
   seconds: number;
+};
+// One player's stats in a match.
+export type GameLine = {
   win: boolean;
-  champion: { name: string; image: string } | null; // null if too new for the bot to know
+  champion: Champion | null; // null if too new for the bot to know
   kills: number;
   deaths: number;
   assists: number;
@@ -26,9 +30,13 @@ export type Game = {
   pentas: number;
   lp: number | null; // null if unknown
 };
+export type Game = Match & GameLine;
 
 // games are newest first and history is oldest first. Both are empty if hidden is true.
 export type PlayerProfile = Player & { hidden: boolean; games: Game[]; history: Day[] };
+
+// A Riot ID without its tag, so "Baron Snacks#NA1" becomes "Baron Snacks".
+export const shortName = ({ name }: { name: string }) => name.split("#")[0];
 
 // From 0 to 1, or null with no games.
 export function winRate({ wins, losses }: Player): number | null {
