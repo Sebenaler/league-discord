@@ -36,6 +36,9 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        env: # the build needs values, but not real ones
+          BETTER_AUTH_SECRET: only-for-the-build-0123456789abcdef
+          BETTER_AUTH_URL: http://localhost:3000
       - run: npm audit --audit-level=high
   deploy:
     needs: test
