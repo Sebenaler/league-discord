@@ -2,6 +2,7 @@ import "server-only"; // importing this from a client component fails the build
 import { cacheLife } from "next/cache";
 import { askBot, BotError } from "./bot";
 import type { Duo, DuoProfile } from "./duos";
+import type { LiveGames } from "./live";
 import type { GameDetails, Player, PlayerProfile } from "./players";
 import { requireMember } from "./session";
 
@@ -20,6 +21,12 @@ export async function getPlayer(id: string): Promise<PlayerProfile | null> {
 export async function getGame(id: string): Promise<GameDetails | null> {
   await requireMember();
   return /^\w{1,30}$/.test(id) ? loadGame(id) : null;
+}
+
+// Not cached here. The bot already shares one answer for a minute, and a second wait would make it older.
+export async function getLiveGames(): Promise<LiveGames> {
+  await requireMember();
+  return askBot<LiveGames>("/api/live");
 }
 
 export async function getDuos(): Promise<Duo[]> {

@@ -179,6 +179,7 @@ Send it as `Authorization: Bearer <key>`.
 | `GET /api/players` | Every linked member: rank, wins, losses and LP this week |
 | `GET /api/players/<Discord ID>` | The same for one member, with their last 20 games and up to a year of daily ranks |
 | `GET /api/games/<match ID>` | One match, with the stats of each member who played in it |
+| `GET /api/live` | Games being played right now, with everyone's champion. Names only members, and opponents in Ranked 5s |
 | `GET /api/duos` | Every pair of members who have shared a game: games and wins as teammates and as opponents |
 | `GET /api/duos/<Discord ID>/<Discord ID>` | One pair, with their 5 best champion pairs and last 20 shared games. Opponent wins are the first member's |
 

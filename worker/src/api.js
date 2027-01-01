@@ -42,6 +42,9 @@ const SOLO_DUO = 420;
 export const getMatchIds = (env, puuid, since) => orNull(riot(env, 'americas',
   `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${SOLO_DUO}&count=5&startTime=${Math.max(0, Math.floor(since / 1000) - 2 * 3600)}`, 'match list'), 400, 404);
 export const getMatch = (env, id) => orNull(riot(env, 'americas', `/lol/match/v5/matches/${id}`, 'match'), 404);
+// Null if they are not in a game. 400: as above.
+export const getLiveGame = (env, puuid) => orNull(riot(env, 'na1',
+  `/lol/spectator/v5/active-games/by-summoner/${puuid}`, 'live game'), 400, 404);
 
 export const discord = (env, method, path, body) =>
   call('Discord', `https://discord.com/api/v10${path}`, {
