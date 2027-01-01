@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { ContainerBuilder } from 'discord.js';
 import { createApp } from '../src/app.js';
+import { lossCard, pack, rankCard, streakCard } from '../src/cards.js';
 import { nextStreak, streakAlert } from '../src/streaks.js';
-import { rankAlert, score } from '../src/reports.js';
+import { rankNews, score } from '../src/reports.js';
 import { leaderboardMessage, TIERS, title } from '../src/ranks.js';
+
+// All the text in a message made of cards.
+const words = (m) => [m.content, ...(m.components ?? []).map(words)].filter(Boolean).join('\n');
 
 const keys = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
 const hex = (b) => Buffer.from(b).toString('hex');
@@ -42,7 +47,7 @@ function world() {
     if (u.pathname.includes('/summoners/')) return Response.json({ profileIconId: w.icon });
     if (u.pathname.includes('/entries/')) {
       if (w.rankStatus !== 200) return new Response('', { status: w.rankStatus });
-      return Response.json([{ queueType: 'RANKED_SOLO_5x5', tier: w.tier, rank: 'II', leaguePoints: w.lp, wins: w.record[0], losses: w.record[1] }]);
+      return Response.json([{ queueType: 'RANKED_SOLO_5x5', tier: w.tier, rank: w.division ?? 'II', leaguePoints: w.lp, wins: w.record[0], losses: w.record[1] }]);
     }
     if (u.pathname.endsWith('/ids')) {
       const puuid = u.pathname.split('/').at(-2);
@@ -197,17 +202,54 @@ test('board sorts correctly and fits Discord limits', () => {
 });
 
 test('alerts: promotions and tier drops, but not LP or division drops', () => {
-  const m = (tier, division, lp = 0) => ({ discord_id: 'u', tier, division, lp });
-  assert.match(rankAlert(m('SILVER', 'I'), m('GOLD', 'IV')), /just hit \*\*Gold IV/);
-  assert.match(rankAlert(m('GOLD', 'IV'), m('GOLD', 'III')), /climbed/);
-  assert.match(rankAlert(m('GOLD', 'IV'), m('SILVER', 'I')), /dropped/);
-  assert.match(rankAlert(m(null, null), m('GOLD', 'IV')), /placements/);
-  assert.equal(rankAlert(m('GOLD', 'III'), m('GOLD', 'IV')), null);
-  assert.equal(rankAlert(m('GOLD', 'IV', 1), m('GOLD', 'IV', 50)), null);
-  assert.equal(rankAlert(m('GOLD', 'IV'), m(null, null)), null);
+  const m = (tier, division, lp = 0) => ({ discord_id: 'u', tier, division, lp, wins: 1, losses: 1 });
+  assert.equal(rankNews(m('SILVER', 'I'), m('GOLD', 'IV')).alert.kind, 'tier');
+  assert.equal(rankNews(m('GOLD', 'IV'), m('GOLD', 'III')).alert.kind, 'division');
+  assert.equal(rankNews(m('GOLD', 'IV'), m('SILVER', 'I')).alert.kind, 'drop');
+  assert.equal(rankNews(m(null, null), m('GOLD', 'IV')).alert.kind, 'placed');
+  assert.equal(rankNews(m('GOLD', 'III'), m('GOLD', 'IV')).alert, null);
+  assert.equal(rankNews(m('GOLD', 'IV', 1), m('GOLD', 'IV', 50)).alert, null);
+  assert.equal(rankNews(m('GOLD', 'IV'), m(null, null)).alert, null);
   assert.equal(score(m('IRON', 'IV', 5)), 5);
   assert.equal(score(m('DIAMOND', 'I', 99)), 2799);
   assert.equal(score(m('MASTER', 'I', 0)), 2800);
+});
+
+test('alerts: only new highs, one drop per high, comebacks and new seasons', () => {
+  // Plays through a list of ranks and returns an icon for each alert, or a dot for silence.
+  const play = (...ranks) => {
+    let m, out = '', games = 0;
+    for (const r of ranks) {
+      const [tier, division] = r.replace('*', '').split(' ');
+      games = r.endsWith('*') ? 0 : games + 1; // * starts a new season
+      const after = { tier, division: division ?? 'I', lp: 0, wins: games, losses: 0 };
+      if (m) {
+        const { alert, ...kept } = rankNews(m, after);
+        out += alert ? { tier: '🎉', division: '📈', drop: '📉' }[alert.kind] : '.';
+        m = { ...m, ...after, ...kept };
+      } else m = { discord_id: 'u', high: null, dropped: 0, ...after };
+    }
+    return out;
+  };
+  assert.equal(play('GOLD IV', 'GOLD III', 'GOLD IV', 'GOLD III', 'GOLD IV', 'GOLD III', 'GOLD II'), '📈....📈');
+  assert.equal(play('GOLD IV', 'SILVER I', 'GOLD IV', 'SILVER I', 'GOLD IV', 'GOLD III', 'SILVER I'), '📉...📈📉');
+  assert.equal(play('GOLD I', 'GOLD III', 'GOLD II', 'GOLD I'), '...'); // two divisions is not a slump
+  assert.equal(play('GOLD I', 'GOLD IV', 'GOLD III', 'GOLD IV', 'GOLD III', 'GOLD II'), '.📈..📈');
+  assert.equal(play('MASTER', 'GRANDMASTER', 'MASTER', 'GRANDMASTER', 'CHALLENGER'), '🎉📉.🎉');
+  assert.equal(play('GOLD I', 'SILVER I*', 'GOLD IV'), '.🎉');
+});
+
+test('alerts: bouncing between two ranks is posted once', async () => {
+  const w = world();
+  add(w, 'u1', 'SILVER');
+  for (const [n, tier] of ['GOLD', 'SILVER', 'GOLD', 'SILVER', 'GOLD'].entries()) {
+    w.tier = tier; w.division = tier === 'GOLD' ? 'IV' : 'I'; w.record = [6 + n, 4];
+    await five(w);
+  }
+  const posts = w.chat.map(words).filter((c) => /ranked up|dropped|climbed/.test(c));
+  assert.equal(posts.length, 2);
+  assert.match(posts[0], /GOLD IV[^]*Silver I → \*\*Gold IV/);
+  assert.match(posts[1], /dropped/);
 });
 
 test('weekly recap reports the change, then starts a new week', async () => {
@@ -494,11 +536,11 @@ test('streaks: counted from totals, including missed games', () => {
   assert.equal(nextStreak(at(4, 5, 5), false, { wins: 5, losses: 6 }).streak, -1);
   assert.equal(nextStreak(at(-2, 5, 5), false, { wins: 5, losses: 6 }).streak, -3);
   assert.equal(nextStreak(at(6, 50, 50), true, { wins: 1, losses: 0 }).streak, 1); // new season
-  const told = (from, to) => streakAlert('u', from && at(from, 0, 0), at(to, 0, 0));
-  assert.match(told(2, 3), /won \*\*3 in a row/);
-  assert.match(told(-4, -5), /lost \*\*5 in a row/);
-  assert.match(told(2, 4), /won \*\*4/); // passed 3 while a game was missed
-  assert.match(told(-9, 3), /won \*\*3/);
+  const told = (from, to) => { const c = streakAlert('u', from && at(from, 0, 0), at(to, 0, 0)); return c && words(c); };
+  assert.match(told(2, 3), /3 wins in a row/);
+  assert.match(told(-4, -5), /5 losses in a row/);
+  assert.match(told(2, 4), /4 wins/); // passed 3 while a game was missed
+  assert.match(told(-9, 3), /3 wins/);
   for (const [from, to] of [[undefined, 1], [3, 4], [5, 6], [10, 11], [8, -1]]) assert.equal(told(from, to), null);
   assert.ok(told(14, 15));
 });
@@ -519,7 +561,7 @@ test('streaks: announced once in chat, skipped for remakes, and forgotten when h
   await play(4); await play(5);
   assert.equal(streak(), 4);
   assert.equal(w.chat.length, 1);
-  assert.match(w.chat[0].content, /3 in a row/);
+  assert.match(words(w.chat[0]), /3 wins in a row/);
   await w.privacy('u1', 'hide');
   assert.equal(streak(), undefined);
 });
@@ -613,7 +655,7 @@ test('loss messages: staff manage them, and one is posted per real loss', async 
   };
   await play(1, { win: false }, [6, 5]);
   assert.equal(w.chat.length, 1);
-  assert.equal(w.chat[0].content, '💀 <@u1> fed on Ahri: 5/1/9, 1 in a row {huh}');
+  assert.equal(words(w.chat[0]), '### 💀 <@u1> fed on Ahri: 5/1/9, 1 in a row {huh}\n-# Ahri · 5/1/9 · 182 CS · 30:05');
   assert.deepEqual(w.chat[0].allowed_mentions, { parse: [] });
   await play(2, { win: false, gameEndedInEarlySurrender: true }, [6, 5]);
   await play(3, {}, [7, 5]);
@@ -628,4 +670,24 @@ test('loss messages: staff manage them, and one is posted per real loss', async 
   assert.match((await run('add', { player, message })).content, /already has 15/);
   await w.unlink('u1');
   assert.equal(w.db.prepare('SELECT count(*) n FROM loss_messages').get().n, 0);
+});
+
+test('cards: Discord accepts each one, and many are split to fit its limits', () => {
+  const at = (tier, division) => ({ tier, division, lp: 12, wins: 61, losses: 52 });
+  const crests = { GOLD: '<:rank_gold:123>' };
+  const rank = (kind) => rankCard({ kind, id: 'u', from: at('SILVER', 'I'), to: at('GOLD', 'IV') }, crests);
+  const stats = { kills: 2, deaths: 11, assists: 3, totalMinionsKilled: 100, neutralMinionsKilled: 4 };
+  const cards = [...['tier', 'division', 'drop', 'placed'].map(rank), rankCard({ kind: 'tier', id: 'u', from: at('DIAMOND', 'I'), to: at('MASTER', 'I') }),
+    streakCard('u', 5), streakCard('u', -25, 'https://x.co/a.png'), lossCard('x'.repeat(400), stats, champions[0], 1805), lossCard('hi', stats, undefined, 60)];
+  for (const c of cards) new ContainerBuilder(c).toJSON(); // throws if invalid
+  assert.match(JSON.stringify(cards[0]), /emojis\/123\.png/);
+  assert.match(words(cards[4]), /# 🎉 MASTER\n/);
+  assert.match(words(cards[6]), /(🟥){10} \+15/);
+
+  const count = (c) => 1 + [...(c.components ?? []), ...(c.accessory ? [c.accessory] : [])].reduce((n, x) => n + count(x), 0);
+  assert.equal(pack(Array(10).fill(cards[0])).length, 1); // the most one rank refresh can announce
+  assert.deepEqual(pack([]), []);
+  const many = pack(Array(30).fill(cards).flat());
+  assert.equal(many.flatMap((m) => m.components).length, 30 * cards.length);
+  for (const m of many) assert.ok(count(m) - 1 <= 40 && words(m).length <= 4000);
 });

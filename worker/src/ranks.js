@@ -11,18 +11,16 @@ export function compareRank(a, b) {
     || b.lp - a.lp;
 }
 
-export function formatRank(m) {
-  if (!m.tier) return 'Unranked';
-  const division = TIERS.indexOf(m.tier) < APEX ? '' : ` ${m.division}`;
-  return `${title(m.tier)}${division}, ${m.lp} LP`;
-}
+// Without LP, like "Gold IV" or "Master".
+export const rankName = (m) => (TIERS.indexOf(m.tier) < APEX ? title(m.tier) : `${title(m.tier)} ${m.division}`);
+export const formatRank = (m) => (m.tier ? `${rankName(m)}, ${m.lp} LP` : 'Unranked');
 
 const bar = (rate) => '█'.repeat(Math.round(rate / 10)).padEnd(10, '░');
 const DISCLAIMER = "This server isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.";
 const SHOWN = 20;
 export const V2 = 1 << 15; // Discord's layout-based messages
 
-const text = (content) => ({ type: 10, content });
+export const text = (content) => ({ type: 10, content });
 const line = { type: 14, divider: true, spacing: 1 };
 
 // Shop titles by member ID.

@@ -1,4 +1,5 @@
 import { ApiError, discord } from './api.js';
+import { pack } from './cards.js';
 import { daily, gold } from './gold.js';
 import { createHealth } from './health.js';
 import { createLink } from './link.js';
@@ -23,8 +24,7 @@ export function createApp(ids, champions) {
   const shop = createShop(ids, members);
 
   async function announce(env, news) {
-    const alerts = news.filter(Boolean);
-    if (alerts.length) await say(env, { content: alerts.join('\n'), allowed_mentions: { parse: [] } });
+    for (const message of pack(news.filter(Boolean))) await say(env, message);
   }
 
   const say = (env, message) => discord(env, 'POST', `/channels/${ids.chatChannelId}/messages`, message);

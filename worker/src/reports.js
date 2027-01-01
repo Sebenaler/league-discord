@@ -1,5 +1,5 @@
-import { compareRank, TIERS, title } from './ranks.js';
-import { GOLD, mention, pick } from './ui.js';
+import { TIERS } from './ranks.js';
+import { GOLD, mention } from './ui.js';
 
 const DIVISIONS = ['IV', 'III', 'II', 'I'];
 
@@ -11,23 +11,37 @@ export function score(m) {
   return (9 - fromTop) * 400 + DIVISIONS.indexOf(m.division) * 100 + m.lp;
 }
 
-const short = (m) => (TIERS.indexOf(m.tier) < 3 ? title(m.tier) : `${title(m.tier)} ${m.division}`);
+// Counts divisions up from Iron IV. Master, Grandmaster and Challenger are one step each.
+function step(m) {
+  const fromTop = TIERS.indexOf(m.tier);
+  return fromTop < 3 ? 30 - fromTop : (9 - fromTop) * 4 + DIVISIONS.indexOf(m.division);
+}
 
-// Announces every promotion, but only full-tier demotions. Returns null for no news.
-export function rankAlert(before, after) {
-  if (!after.tier) return null;
-  const who = mention(before.discord_id);
-  if (!before.tier) return `🎯 ${who} finished placements in **${short(after)}**.`;
-  const change = compareRank({ ...before, lp: 0 }, { ...after, lp: 0 });
-  if (change > 0) {
-    return before.tier !== after.tier
-      ? `🎉 ${who} just hit **${short(after)}**! ${pick(['The climb is real.', 'Someone check their replays.', 'Drinks are on them.'])}`
-      : `📈 ${who} climbed to **${short(after)}**.`;
+// Falling more than this many divisions below the high lowers it, so a comeback is news again.
+const SLUMP = 2;
+
+// Decides whether a rank change is news. Only new highs are, plus the first tier drop after
+// each one, so winning and losing around a border is not announced over and over.
+// Returns { alert, high, dropped }: the news for rankCard or null, and what to remember for next time.
+export function rankNews(before, after) {
+  if (!after.tier) return { alert: null, high: null, dropped: 0 };
+  const news = (kind) => ({ kind, id: before.discord_id, from: before, to: after });
+  const now = step(after);
+  if (!before.tier) return { alert: news('placed'), high: now, dropped: 0 };
+  // Fewer games than before means a new season.
+  if (after.wins + after.losses < before.wins + before.losses) return { alert: null, high: now, dropped: 0 };
+  const was = step(before);
+  const high = before.high ?? was;
+  if (now > high) {
+    return { alert: news(before.tier !== after.tier ? 'tier' : 'division'), high: now, dropped: 0 };
   }
-  if (change < 0 && before.tier !== after.tier) {
-    return `📉 ${who} dropped to **${short(after)}**. ${pick(['Jungle diff, surely.', 'It was the teammates.', 'Go next.'])}`;
-  }
-  return null;
+  const fell = now < was && before.tier !== after.tier && !before.dropped;
+  const slumped = now < high - SLUMP;
+  return {
+    alert: fell ? news('drop') : null,
+    high: slumped ? now : high,
+    dropped: fell || (before.dropped && !slumped) ? 1 : 0,
+  };
 }
 
 export async function weeklyRecap(env) {

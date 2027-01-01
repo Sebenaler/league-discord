@@ -13,8 +13,7 @@ export function lossMessage(messages, member, stats, champion, streak) {
     player: mention(member.discord_id), champion, streak: Math.abs(streak),
     kda: `${stats.kills}/${stats.deaths}/${stats.assists}`, deaths: stats.deaths,
   };
-  // Alerts share one Discord message, so each one is kept short.
-  return `💀 ${pick(mine).message.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? values[key] : all))}`.slice(0, 400);
+  return `${pick(mine).message.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? values[key] : all))}`.slice(0, 400);
 }
 
 export async function lossCommand(env, i) {

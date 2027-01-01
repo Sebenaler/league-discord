@@ -1,4 +1,4 @@
-import { mention, pick } from './ui.js';
+import { streakCard } from './cards.js';
 
 const isMilestone = (n) => [3, 5, 7].includes(n) || (n >= 10 && n % 5 === 0);
 
@@ -16,14 +16,11 @@ export function nextStreak(before, won, total) {
   return { streak: won ? length : -length, wins: total.wins, losses: total.losses };
 }
 
-// Returns a message if the streak has just reached or passed a milestone, or null.
-export function streakAlert(id, before, after) {
+// Returns a card if the streak has just reached or passed a milestone, or null.
+export function streakAlert(id, before, after, avatar) {
   const length = Math.abs(after.streak);
   const from = before && Math.sign(before.streak) === Math.sign(after.streak) ? Math.abs(before.streak) : 0;
   let reached = false;
   for (let n = from + 1; n <= length; n++) reached ||= isMilestone(n);
-  if (!reached) return null;
-  return after.streak > 0
-    ? `🔥 ${mention(id)} has won **${length} in a row**. ${pick(['Someone stop them.', 'Duo invites incoming.', 'Smurf allegations pending.'])}`
-    : `🧊 ${mention(id)} has lost **${length} in a row**. ${pick(['Maybe an ARAM?', 'The next one is the turnaround.', 'Losers queue is real.'])}`;
+  return reached ? streakCard(id, after.streak, avatar) : null;
 }

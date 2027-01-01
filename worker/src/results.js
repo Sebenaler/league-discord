@@ -1,4 +1,5 @@
 import { discord, getMatch, getMatchIds } from './api.js';
+import { lossCard } from './cards.js';
 import { openWallet, reward } from './gold.js';
 import { lossMessage } from './losses.js';
 import { formatRank, titleNames } from './ranks.js';
@@ -79,7 +80,7 @@ export function createResults(ids, champions, { refreshMember }) {
   }
 
   // Finds and posts the games behind each win or loss that the rank refresh noticed.
-  // Returns any rank and streak alerts, and custom loss messages.
+  // Returns cards for any rank changes, streaks and custom loss messages.
   async function report(env, note) {
     const [{ results: visible }, { results: due }, { results: saved }, { results: worn }, { results: boosted }, { results: lossMessages }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members WHERE discord_id NOT IN (SELECT discord_id FROM hide_live)'),
@@ -163,9 +164,9 @@ export function createResults(ids, champions, { refreshMember }) {
           if (used) boosts.set(who, boosts.get(who) - 1);
           if (!stats.win) {
             const custom = lossMessage(lossMessages, members.get(who), stats, champ(stats.championId), streak.streak);
-            if (custom) alerts.push(custom);
+            if (custom) alerts.push(lossCard(custom, stats, byKey.get(stats.championId), info.gameDuration));
           }
-          const alert = streakAlert(who, streaks.get(who), streak);
+          const alert = streakAlert(who, streaks.get(who), streak, members.get(who).avatar);
           if (alert) alerts.push(alert);
           streaks.set(who, streak);
         }

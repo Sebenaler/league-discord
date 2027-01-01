@@ -1,3 +1,4 @@
+-- high: the best rank announced so far, in divisions. dropped: a tier drop was announced since.
 CREATE TABLE IF NOT EXISTS members (
   discord_id TEXT PRIMARY KEY,
   puuid TEXT NOT NULL UNIQUE,
@@ -7,7 +8,9 @@ CREATE TABLE IF NOT EXISTS members (
   wins INTEGER NOT NULL DEFAULT 0,
   losses INTEGER NOT NULL DEFAULT 0,
   checked_at INTEGER NOT NULL DEFAULT 0,
-  avatar TEXT
+  avatar TEXT,
+  high INTEGER,
+  dropped INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS pending (
   discord_id TEXT PRIMARY KEY,
