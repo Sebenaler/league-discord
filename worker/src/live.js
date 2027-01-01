@@ -17,16 +17,15 @@ const side = (p) => (p.teamId === 100 ? 'blue' : 'red');
 export function createLive(champion, describe) {
   function game(g, members) {
     const shown = (p) => { const m = members.get(p.puuid); return m && !m.hidden ? m : null; };
-    const sides = new Set(g.participants.filter(shown).map(side));
     return {
       id: `${g.platformId}_${g.gameId}`, queue: QUEUES[g.gameQueueConfigId] ?? 'Other mode',
       startedAt: g.gameStartTime || null, // null: still loading
       bans: g.bannedChampions.filter((b) => b.championId > 0).map((b) => ({ side: side(b), champion: champion(b.championId) })),
       players: g.participants.map((p) => {
         const m = shown(p);
-        // Everyone else is only a champion, except opponents in Ranked 5s, where the game shows names too.
+        // Everyone else is only a champion, except in Ranked 5s, where teams are premade and the game shows names.
         // Never a member who hides their results, or a player whose name Riot hides.
-        const named = g.gameQueueConfigId === RANKED_5S && sides.has(side(p) === 'blue' ? 'red' : 'blue')
+        const named = g.gameQueueConfigId === RANKED_5S
           && p.puuid && !members.has(p.puuid) && p.riotId?.includes('#');
         return { side: side(p), champion: champion(p.championId), member: m && describe(m), name: named ? p.riotId : null };
       }),
