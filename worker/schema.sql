@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS pending (
 CREATE TABLE IF NOT EXISTS week_start (
   discord_id TEXT PRIMARY KEY, score INTEGER, games INTEGER NOT NULL
 );
+-- Weekly awards, held until the next recap. Each has one winner.
+CREATE TABLE IF NOT EXISTS awards (discord_id TEXT NOT NULL, award TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS parties (
   id TEXT PRIMARY KEY, host TEXT NOT NULL, mode TEXT NOT NULL, note TEXT,
   players TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL

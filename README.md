@@ -15,6 +15,9 @@ Cloudflare's free plan.
 - **Match results.** Posts each finished Solo/Duo game with the score and LP change.
 - **Alert cards and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
+- **Weekly awards.** The recap also hands out Most Deaths, Ward Hater, CS Goblin and Carried by
+  Friends. Winners wear the award by their name until the next recap. It takes at least 3 saved games
+  that week, or 2 wins with a friend for Carried by Friends.
 - **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
   posts a random one in chat when they lose a Solo/Duo game. Messages can use `{player}`,
   `{champion}`, `{kda}`, `{deaths}` and `{streak}`. The player must have linked their account.

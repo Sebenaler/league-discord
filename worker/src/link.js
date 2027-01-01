@@ -53,9 +53,10 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     const old = await env.DB.prepare('SELECT discord_id FROM members WHERE puuid = ? AND discord_id != ?')
       .bind(p.puuid, userId).first();
     await env.DB.batch([
-      // Saved games go if the member had another account, or the account had another member.
-      env.DB.prepare('DELETE FROM games WHERE discord_id IN (SELECT discord_id FROM members WHERE (puuid = ?) != (discord_id = ?))')
-        .bind(p.puuid, userId),
+      // Saved games and awards go if the member had another account, or the account had another member.
+      ...['games', 'awards'].map((table) => env.DB
+        .prepare(`DELETE FROM ${table} WHERE discord_id IN (SELECT discord_id FROM members WHERE (puuid = ?) != (discord_id = ?))`)
+        .bind(p.puuid, userId)),
       env.DB.prepare('DELETE FROM members WHERE puuid = ? OR discord_id = ?').bind(p.puuid, userId),
       env.DB.prepare('INSERT INTO members (discord_id, puuid, riot_id, tier, division, lp, wins, losses, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(userId, p.puuid, p.riot_id,
         rank.tier, rank.division, rank.lp, rank.wins, rank.losses, Date.now()),
