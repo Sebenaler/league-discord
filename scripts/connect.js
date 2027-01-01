@@ -125,6 +125,7 @@ async function activate(guild, app) {
         { type: 1, name: 'remove', description: 'Remove a message', options: [
           { type: 4, name: 'number', description: 'The number shown by /lossmessage list', required: true }] },
       ] },
+    { name: 'hall', description: 'The best and worst games on the server' },
     { name: 'champ', description: 'Get a random champion to play', options: [
       { type: 3, name: 'class', description: 'Limit to one class',
         choices: ['Assassin', 'Fighter', 'Mage', 'Marksman', 'Support', 'Tank'].map((c) => ({ name: c, value: c })) }] },

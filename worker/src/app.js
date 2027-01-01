@@ -1,6 +1,7 @@
 import { ApiError, discord } from './api.js';
 import { pack } from './cards.js';
 import { daily, gold } from './gold.js';
+import { hall } from './hall.js';
 import { createHealth } from './health.js';
 import { createLink } from './link.js';
 import { lossCommand, suggestPlayers } from './losses.js';
@@ -62,7 +63,7 @@ export function createApp(ids, champions) {
     }
     if (i.type === 4) return suggestPlayers(env, i);
     if (i.type !== 2) return null;
-    const commands = { lfg, gold, daily, shop: shop.open, lossmessage: lossCommand, champ: () => champ(i) };
+    const commands = { lfg, gold, daily, shop: shop.open, lossmessage: lossCommand, champ: () => champ(i), hall: () => hall(env, champions) };
     return Object.hasOwn(commands, i.data.name) ? commands[i.data.name](env, i, ids) : null;
   }
 

@@ -15,6 +15,8 @@ Cloudflare's free plan.
 - **Match results.** Posts each finished Solo/Duo game with the score and LP change.
 - **Alert cards and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
+- **Hall of Fame and Hall of Shame.** `/hall` shows the server's records, such as most kills and worst
+  KDA. Chat gets a card when one is broken. Hidden and unlinked members hold no records.
 - **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
   posts a random one in chat when they lose a Solo/Duo game. Messages can use `{player}`,
   `{champion}`, `{kda}`, `{deaths}` and `{streak}`. The player must have linked their account.

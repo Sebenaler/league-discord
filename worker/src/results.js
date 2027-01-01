@@ -1,6 +1,7 @@
 import { discord, getMatch, getMatchIds } from './api.js';
 import { lossCard } from './cards.js';
 import { openWallet, reward } from './gold.js';
+import { holders, recordCards, scoresIn } from './hall.js';
 import { lossMessage } from './losses.js';
 import { formatRank, titleNames } from './ranks.js';
 import { score } from './reports.js';
@@ -47,10 +48,11 @@ export function createResults(ids, champions, { refreshMember }) {
   }
 
   // Pays everyone, saves streaks and stats, and records the game in one transaction, so a game never counts twice.
-  // Returns false if another run got there first.
+  // Returns cards for any server records it broke, or null if another run got there first.
   async function payAndRecord(env, id, info, rows) {
     const isNew = 'NOT EXISTS (SELECT 1 FROM results WHERE id = ?)';
     const saved = await env.DB.batch([
+      holders(env), // read here, so records another run has just saved are included
       ...rows.filter((r) => r.gold).flatMap((r) => [
         openWallet(env, r.id),
         env.DB.prepare(`UPDATE wallets SET gold = gold + ? WHERE discord_id = ? AND ${isNew}`).bind(r.gold, r.id, id),
@@ -67,10 +69,11 @@ export function createResults(ids, champions, { refreshMember }) {
         WHERE ${isNew} AND EXISTS (SELECT 1 FROM members WHERE discord_id = ? AND puuid = ?)`)
         .bind(id, who, info.gameEndTimestamp, info.gameDuration, Number(s.win), s.championId, s.kills, s.deaths, s.assists,
           minions(s), s.visionScore, s.pentaKills, s.teamId, lp, id, who, rank.puuid)),
+      scoresIn(env, id),
       // Last, because everything above checks that it is not there yet.
       env.DB.prepare('INSERT OR IGNORE INTO results VALUES (?, ?)').bind(id, info.gameEndTimestamp),
     ]);
-    return saved.at(-1).meta.changes > 0;
+    return saved.at(-1).meta.changes ? recordCards(saved[0].results, saved.at(-2).results, champ) : null;
   }
 
   // Runs a Riot lookup. Stops the whole run for a bad key or a rate limit, and skips other errors.
@@ -88,7 +91,7 @@ export function createResults(ids, champions, { refreshMember }) {
   }
 
   // Finds and posts the games behind each win or loss that the rank refresh noticed.
-  // Returns cards for any rank changes, streaks and custom loss messages.
+  // Returns cards for any rank changes, records, streaks and custom loss messages.
   async function report(env, note) {
     const [{ results: visible }, { results: due }, { results: saved }, { results: worn }, { results: boosted }, { results: lossMessages }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members WHERE discord_id NOT IN (SELECT discord_id FROM hide_live)'),
@@ -167,7 +170,9 @@ export function createResults(ids, champions, { refreshMember }) {
           rows.push({ id: who, title: titles.get(who), stats, rank: m, lp, boosted: double,
             gold: reward(stats) * (double ? 2 : 1), streak: nextStreak(streaks.get(who), stats.win, after) });
         }
-        if (!await payAndRecord(env, id, info, rows)) continue;
+        const records = await payAndRecord(env, id, info, rows);
+        if (!records) continue;
+        alerts.push(...records);
         for (const { id: who, stats, streak, boosted: used } of rows) {
           if (used) boosts.set(who, boosts.get(who) - 1);
           if (!stats.win) {
