@@ -63,6 +63,16 @@ CREATE TABLE IF NOT EXISTS hide_live (discord_id TEXT PRIMARY KEY);
 -- The saved games that may be shown: only linked members who do not hide their results.
 CREATE VIEW IF NOT EXISTS shown_games AS SELECT * FROM games
   WHERE discord_id IN (SELECT discord_id FROM members) AND discord_id NOT IN (SELECT discord_id FROM hide_live);
+-- Each member's rank at the end of each UTC day, kept for a year. Days while they are hidden or unranked are missing.
+-- wins and losses are season totals. Anything shown to members must read shown_rank_days, never this table.
+CREATE TABLE IF NOT EXISTS rank_days (
+  discord_id TEXT NOT NULL, day TEXT NOT NULL,
+  tier TEXT NOT NULL, division TEXT NOT NULL, lp INTEGER NOT NULL,
+  wins INTEGER NOT NULL, losses INTEGER NOT NULL,
+  PRIMARY KEY (discord_id, day)
+);
+CREATE VIEW IF NOT EXISTS shown_rank_days AS SELECT * FROM rank_days
+  WHERE discord_id IN (SELECT discord_id FROM members) AND discord_id NOT IN (SELECT discord_id FROM hide_live);
 -- streak: wins in a row, or losses in a row as a negative number. wins and losses
 -- are the season totals at that point, which show whether any games were missed.
 CREATE TABLE IF NOT EXISTS streaks (
