@@ -60,6 +60,13 @@ Tests run the same files on a throwaway Postgres, so they need no setup.
 In the Vercel project, open **Storage**, create a **Neon** database and connect it to **Production** only.
 This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 
+## Comments
+
+Anyone signed in can comment on a game, and can delete only their own comments. Names come from Discord and
+are updated whenever that person comments. If the database cannot be reached, the rest of the page still works.
+
+Comments are separate from the bot, so `/unlink` in Discord does not delete them.
+
 ## Signing in
 
 Discord confirms who someone is and whether they are in the server. Anyone else is refused. The site asks

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { ChampionName } from "@/components/champion";
 import { Change } from "@/components/change";
+import { Comments } from "@/components/comments";
 import { getGame } from "@/lib/data";
 import { ago, formatLength } from "@/lib/format";
 import { shortName, type GameDetails } from "@/lib/players";
@@ -40,6 +41,7 @@ async function Game({ id }: { id: string }) {
         </section>
       ))}
       <p className="mt-6 text-sm text-muted">Only members who have linked their account and show their results are listed.</p>
+      <Comments gameId={game.id} />
     </>
   );
 }

@@ -13,7 +13,7 @@ export function getDb() {
   if (!DATABASE_URL) throw new Error("Set DATABASE_URL. See web/README.md.");
   // A pool keeps connections open between requests, because opening one is slow.
   const pool = new Pool({ connectionString: DATABASE_URL, max: 5, idleTimeoutMillis: 5000, connectionTimeoutMillis: 8000 });
-  pool.on("error", (e) => console.error("Lost an idle database connection", e)); // otherwise it stops the server
+  pool.on("error", (e) => console.error("Lost an idle database connection:", e.message)); // otherwise it stops the server
   attachDatabasePool(pool); // closes idle connections before Vercel pauses the server
   return (db = drizzle(pool, { schema }));
 }

@@ -1,10 +1,9 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { MAX_COMMENT } from "../lib/comment-text";
 
 // The website's own tables. Stats stay in the bot's database.
 // After a change here, run "npm run db:generate" and commit the SQL file it writes to drizzle/.
-
-export const MAX_COMMENT = 500; // characters
 
 // Everyone who has written something. One row each, so a new nickname shows on their old comments too.
 export const members = pgTable("members", {
