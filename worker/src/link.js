@@ -34,7 +34,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
       embeds: [{
         title: 'Prove this account is yours',
         color: TEAL,
-        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank and Solo/Duo results in this server. Use \`/privacy\` to hide your results, or \`/unlink\` to stop.`,
+        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank and Solo/Duo results in this server, and the bot saves the stats from those games. Use \`/privacy\` to hide your results, or \`/unlink\` to stop and delete them.`,
         thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/profileicon/${icon}.png` },
         fields: [{ name: 'Account', value: riotId.replace(/([\\*_~`|])/g, '\\$1') }],
       }],
@@ -53,6 +53,9 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     const old = await env.DB.prepare('SELECT discord_id FROM members WHERE puuid = ? AND discord_id != ?')
       .bind(p.puuid, userId).first();
     await env.DB.batch([
+      // Saved games go if the member had another account, or the account had another member.
+      env.DB.prepare('DELETE FROM games WHERE discord_id IN (SELECT discord_id FROM members WHERE (puuid = ?) != (discord_id = ?))')
+        .bind(p.puuid, userId),
       env.DB.prepare('DELETE FROM members WHERE puuid = ? OR discord_id = ?').bind(p.puuid, userId),
       env.DB.prepare('INSERT INTO members (discord_id, puuid, riot_id, tier, division, lp, wins, losses, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(userId, p.puuid, p.riot_id,
         rank.tier, rank.division, rank.lp, rank.wins, rank.losses, Date.now()),
@@ -91,7 +94,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
       env.DB.prepare('DELETE FROM streaks WHERE discord_id = ?').bind(userId),
       env.DB.prepare('DELETE FROM due WHERE discord_id = ?').bind(userId),
     ]);
-    return { content: 'Your results are hidden, and the bot no longer looks up your games. That also means they do not earn gold. Your rank, leaderboard place and rank alerts still show.' };
+    return { content: 'Your results are hidden, and the bot no longer looks up your games. That also means they do not earn gold. Stats saved earlier are hidden too, and `/unlink` deletes them. Your rank, leaderboard place and rank alerts still show.' };
   }
 
   return { startLink, verifyLink, unlink, setPrivacy };

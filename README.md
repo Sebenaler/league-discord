@@ -71,10 +71,11 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - Tokens live in Cloudflare secrets and a local `.env` that Git ignores.
 - Roles members can get for themselves are checked for moderator permissions during setup.
 - Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
-- `/privacy` hides a member's results. The bot then stops looking up their games at all.
-- `/unlink` deletes a member's stored League data, including loss messages written for them. With
-  `everything: True` it also deletes their gold, shop roles and parties. Messages already posted stay
-  in Discord.
+- `/privacy` hides a member's results. The bot then stops looking up their games at all, and
+  leaves the stats it saved earlier out of everything it shows.
+- `/unlink` deletes a member's stored League data, including stats from their games and loss messages
+  written for them. With `everything: True` it also deletes their gold, shop roles and parties.
+  Messages already posted stay in Discord. Linking a different account deletes the old one's games.
 
 ## Project layout
 
@@ -120,6 +121,11 @@ You need Node 22.19 or newer, a free Cloudflare account and a Riot API key.
 Setup never deletes anything. It does change three server-wide settings: members cannot ping
 @everyone, verification is at least Medium, and notifications default to mentions only. It is set up
 for NA; other regions need the two hosts in [`api.js`](worker/src/api.js) changed.
+
+**Update the bot**
+
+Update the database before deploying new code. From `worker/`, run the `d1 execute` command from step
+9 again. It only adds tables that are missing, so it is safe to repeat. Then run `npm run deploy`.
 
 **Replace the Riot key**
 

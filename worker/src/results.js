@@ -12,6 +12,7 @@ const MEMBERS = 6, MATCHES = 6, REFRESHES = 2;
 const TRIES = 6; // half an hour
 const GREEN = 0x2bac76, RED = 0xcd4545;
 
+const minions = (s) => s.totalMinionsKilled + s.neutralMinionsKilled;
 const total = (m) => m.wins + m.losses;
 const isKeyOrLimit = (e) => e.service === 'Riot' && [401, 403, 429].includes(e.status);
 
@@ -28,11 +29,10 @@ export function createResults(ids, champions, { refreshMember }) {
     const split = wins > 0 && wins < rows.length;
     const title = split ? '⚔️ Friends on opposite teams' : wins ? '🟢 VICTORY' : '🔴 DEFEAT';
     const lines = rows.map(({ id, title: worn, stats: s, lp, rank, gold, boosted }) => {
-      const cs = s.totalMinionsKilled + s.neutralMinionsKilled;
       const gain = lp === null ? '' : ` · **${lp >= 0 ? '+' : ''}${lp} LP**`;
       return [
         `${split ? (s.win ? '🟢 ' : '🔴 ') : ''}${name(id, worn)} as **${champ(s.championId)}**`,
-        `**${s.kills}/${s.deaths}/${s.assists}** · ${cs} CS${gain}`,
+        `**${s.kills}/${s.deaths}/${s.assists}** · ${minions(s)} CS${gain}`,
         rank ? `Now ${formatRank(rank)}` : '',
         gold ? `+${gold} gold${boosted ? ' (doubled)' : ''}` : '',
         s.pentaKills ? '🔥 **PENTAKILL!**' : '',
@@ -46,9 +46,9 @@ export function createResults(ids, champions, { refreshMember }) {
     }] };
   }
 
-  // Pays everyone, saves streaks and records the game in one transaction, so a game never counts twice.
+  // Pays everyone, saves streaks and stats, and records the game in one transaction, so a game never counts twice.
   // Returns false if another run got there first.
-  async function payAndRecord(env, id, endedAt, rows) {
+  async function payAndRecord(env, id, info, rows) {
     const isNew = 'NOT EXISTS (SELECT 1 FROM results WHERE id = ?)';
     const saved = await env.DB.batch([
       ...rows.filter((r) => r.gold).flatMap((r) => [
@@ -60,7 +60,15 @@ export function createResults(ids, champions, { refreshMember }) {
       ...rows.map((r) => env.DB.prepare(`INSERT OR REPLACE INTO streaks SELECT ?, ?, ?, ?
         WHERE ${isNew} AND EXISTS (SELECT 1 FROM members WHERE discord_id = ?)`)
         .bind(r.id, r.streak.streak, r.streak.wins, r.streak.losses, id, r.id)),
-      env.DB.prepare('INSERT OR IGNORE INTO results VALUES (?, ?)').bind(id, endedAt),
+      // The puuid check skips anyone who linked a different account during this run.
+      ...rows.map(({ id: who, stats: s, lp, rank }) => env.DB.prepare(`INSERT OR IGNORE INTO games
+        (match_id, discord_id, ended_at, seconds, win, champion, kills, deaths, assists, cs, vision, pentas, team, lp)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE ${isNew} AND EXISTS (SELECT 1 FROM members WHERE discord_id = ? AND puuid = ?)`)
+        .bind(id, who, info.gameEndTimestamp, info.gameDuration, Number(s.win), s.championId, s.kills, s.deaths, s.assists,
+          minions(s), s.visionScore, s.pentaKills, s.teamId, lp, id, who, rank.puuid)),
+      // Last, because everything above checks that it is not there yet.
+      env.DB.prepare('INSERT OR IGNORE INTO results VALUES (?, ?)').bind(id, info.gameEndTimestamp),
     ]);
     return saved.at(-1).meta.changes > 0;
   }
@@ -159,7 +167,7 @@ export function createResults(ids, champions, { refreshMember }) {
           rows.push({ id: who, title: titles.get(who), stats, rank: m, lp, boosted: double,
             gold: reward(stats) * (double ? 2 : 1), streak: nextStreak(streaks.get(who), stats.win, after) });
         }
-        if (!await payAndRecord(env, id, ended.get(id), rows)) continue;
+        if (!await payAndRecord(env, id, info, rows)) continue;
         for (const { id: who, stats, streak, boosted: used } of rows) {
           if (used) boosts.set(who, boosts.get(who) - 1);
           if (!stats.win) {

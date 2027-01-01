@@ -11,7 +11,7 @@
     "prepare-worker": "node --env-file=.env scripts/connect.js prepare",
     "deploy": "wrangler deploy --config worker/wrangler.jsonc",
     "activate": "node --env-file=.env scripts/connect.js activate",
-    "test": "node --test"
+    "test": "node --test \"**/*.test.js\""
   },
   "dependencies": { "discord.js": "^14.29.0" },
   "devDependencies": { "wrangler": "^4.177.0" },

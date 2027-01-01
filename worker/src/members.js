@@ -36,7 +36,7 @@ export function createMembers(ids) {
   // Deletes everything stored about a member's League account.
   const forget = (env, discordId) => env.DB.batch([
     env.DB.prepare('DELETE FROM loss_messages WHERE riot_id IN (SELECT riot_id FROM members WHERE discord_id = ?)').bind(discordId),
-    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due'].map((table) => env.DB
+    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games'].map((table) => env.DB
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
   ]);
 
