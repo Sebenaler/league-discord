@@ -1,7 +1,7 @@
 # League Companion
 
-The website for the League Discord server, built with Next.js. Only members of the server can sign in. It
-shows sample players for now.
+The website for the League Discord server, built with Next.js. Only members of the server can sign in. Its
+stats come from the bot.
 
 ## Set up
 
@@ -10,7 +10,8 @@ shows sample players for now.
 2. Under **Redirects**, add `http://localhost:3000/api/auth/callback/discord` and save.
 3. Copy the **Client ID**, then press **Reset Secret** and copy the **Client Secret**. This is not the bot
    token, so the bot keeps working.
-4. Run `cp .env.example .env.local` and fill it in.
+4. Run `cp .env.example .env.local` and fill it in. The bot needs a stats key first: see "Stats API" in the
+   [main README](../README.md).
 
 ```sh
 npm ci
@@ -25,6 +26,12 @@ npm run build  # also checks types
 | `src/app/` | Pages and the layout around them |
 | `src/components/` | Pieces of the interface |
 | `src/lib/` | Data and rules, with no React |
+
+## Where the stats come from
+
+The site's server asks the bot's stats API and shares the answer between everyone for a minute. It is never
+more than five minutes old. The bot itself checks ranks every few minutes, so a new rank can take a little
+longer to appear. If the bot cannot be reached and there is no recent answer, the page says so.
 
 ## Signing in
 

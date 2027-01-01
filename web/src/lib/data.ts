@@ -1,18 +1,20 @@
 import "server-only"; // importing this from a client component fails the build
+import { cacheLife } from "next/cache";
+import { askBot } from "./bot";
 import type { Player } from "./players";
 import { requireMember } from "./session";
 
-// Made-up players, until the next PR calls the bot's API instead.
-const SAMPLE: Player[] = [
-  { id: "1", name: "Baron Snacks", rank: { tier: "EMERALD", division: "II", lp: 64 }, wins: 88, losses: 71, weekLp: 0 },
-  { id: "2", name: "Ward Enjoyer", rank: { tier: "GOLD", division: "I", lp: 12 }, wins: 41, losses: 45, weekLp: -38 },
-  { id: "3", name: "Mid Or Feed", rank: { tier: "MASTER", lp: 103 }, wins: 204, losses: 171, weekLp: 21 },
-  { id: "4", name: "Cannon Minion", rank: { tier: "SILVER", division: "III", lp: 80 }, wins: 19, losses: 12, weekLp: 112 },
-  { id: "5", name: "Lost In Jungle", rank: { tier: "EMERALD", division: "II", lp: 9 }, wins: 60, losses: 58, weekLp: 75 },
-  { id: "6", name: "Just Linked", rank: null, wins: 0, losses: 0, weekLp: null },
-];
-
 export async function getPlayers(): Promise<Player[]> {
   await requireMember();
-  return SAMPLE;
+  return loadPlayers();
+}
+
+// Everyone sees the same players, so one answer is shared. Not exported, because it does not check who is asking.
+async function loadPlayers(): Promise<Player[]> {
+  "use cache";
+  // In seconds. After a minute, a visit still gets the saved answer, but a new one is fetched for the next.
+  // After five, the visit waits for a new one, so nobody who unlinks is shown for longer than that.
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  const { players } = await askBot<{ players: Player[] }>("/api/players");
+  return players;
 }

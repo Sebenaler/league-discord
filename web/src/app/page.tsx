@@ -6,7 +6,7 @@ export default function HomePage() {
   return (
     <>
       <h1 className="text-3xl font-bold">Leaderboard</h1>
-      <p className="mt-2 mb-6 text-muted">Ranked Solo/Duo. These are sample players until the bot is connected.</p>
+      <p className="mt-2 mb-6 text-muted">Ranked Solo/Duo, updated every few minutes.</p>
       <Suspense fallback={<p className="text-muted">Loading players…</p>}>
         <Players />
       </Suspense>
@@ -16,5 +16,7 @@ export default function HomePage() {
 
 // Separate from the page, so the heading can show while the session is checked.
 async function Players() {
-  return <Leaderboard players={await getPlayers()} />;
+  const players = await getPlayers();
+  if (!players.length) return <p>Nobody has linked an account yet. Type <code>/link</code> in Discord to be the first.</p>;
+  return <Leaderboard players={players} />;
 }
