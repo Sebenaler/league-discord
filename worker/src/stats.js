@@ -44,7 +44,7 @@ const TOTALS = `a.discord_id AS one, b.discord_id AS two,
   sum(a.team = b.team) AS together, sum(a.team = b.team AND a.win) AS together_wins,
   sum(a.team != b.team) AS against, sum(a.team != b.team AND a.win) AS against_wins`;
 
-// Both kinds of saved game. Duos and everything in Discord use only Solo/Duo.
+// Both kinds of saved game. Duos use only Solo/Duo, and so does everything in Discord except match results.
 const ALL_GAMES = `(SELECT *, 'Ranked Solo/Duo' AS queue FROM shown_games UNION ALL SELECT *, 'Ranked 5s' FROM shown_games_5s)`;
 
 const person = (m) => ({ id: m.discord_id, name: m.riot_id, avatar: m.avatar });

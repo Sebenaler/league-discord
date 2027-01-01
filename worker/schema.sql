@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS games (
 );
 CREATE INDEX IF NOT EXISTS games_by_member ON games (discord_id, ended_at);
 CREATE INDEX IF NOT EXISTS games_by_time ON games (ended_at);
--- The same for Ranked 5s, which only the website shows. In its own table so it never counts toward Solo/Duo stats.
+-- The same for Ranked 5s. In its own table so it never counts toward Solo/Duo stats.
 -- lp is always null. Anything shown to members must read shown_games_5s, never this table.
 CREATE TABLE IF NOT EXISTS games_5s (
   match_id TEXT NOT NULL, discord_id TEXT NOT NULL,

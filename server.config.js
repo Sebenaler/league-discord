@@ -76,7 +76,7 @@ export const categories = [
     readOnly: true,
     text: [
       { name: 'leaderboard', topic: 'Solo/Duo ranks. Type /link in all-chat to join.' },
-      { name: 'match-results', topic: 'How Solo/Duo games ended.' },
+      { name: 'match-results', topic: 'How Solo/Duo and Ranked 5s games ended.' },
     ],
   },
   {
