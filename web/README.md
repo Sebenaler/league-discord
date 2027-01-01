@@ -60,12 +60,12 @@ Tests run the same files on a throwaway Postgres, so they need no setup.
 In the Vercel project, open **Storage**, create a **Neon** database and connect it to **Production** only.
 This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 
-## Comments
+## Comments and reactions
 
-Anyone signed in can comment on a game, and can delete only their own comments. Names come from Discord and
-are updated whenever that person comments. If the database cannot be reached, the rest of the page still works.
+Anyone signed in can react to a game or comment on it, and can remove only their own. Names come from Discord
+and are updated whenever that person does either. `src/lib/reaction-list.ts` has the emoji on offer. If the database cannot be reached, the rest of the page still works.
 
-Comments are separate from the bot, so `/unlink` in Discord does not delete them.
+Both are separate from the bot, so `/unlink` in Discord does not delete them.
 
 ## Signing in
 
