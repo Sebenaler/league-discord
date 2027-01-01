@@ -14,5 +14,6 @@
     "test": "node --test"
   },
   "dependencies": { "discord.js": "^14.29.0" },
-  "devDependencies": { "wrangler": "^4.177.0" }
+  "devDependencies": { "wrangler": "^4.177.0" },
+  "overrides": { "miniflare": { "ws": "^8.23.4" } }
 }
