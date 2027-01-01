@@ -1,10 +1,12 @@
 // A read-only API for the website. Only the website's server has the key, so browsers never call this.
 //   GET /api/players        everyone on the leaderboard, in no particular order
 //   GET /api/players/<id>   one of them by Discord ID, with recent games and rank history
+//   GET /api/duos           every pair who have shared a game, as teammates or opponents
+//   GET /api/duos/<a>/<b>   one pair, with their best champions together and recent shared games
 import { APEX, TIERS } from './ranks.js';
 import { score } from './reports.js';
 
-const RECENT = 20;
+const RECENT = 20, BEST = 5;
 
 const reply = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const sha256 = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).join();
@@ -29,13 +31,28 @@ const player = (m) => ({
 const MEMBERS = `SELECT m.*, w.score AS week_score, m.discord_id IN (SELECT discord_id FROM hide_live) AS hidden
   FROM members m LEFT JOIN week_start w ON w.discord_id = m.discord_id`;
 
+// Joining games to itself gives one row for each pair in the same match, a beside b.
+// It reads only shown_games, so a pair with a hidden member never appears.
+const SHARED = 'FROM shown_games a JOIN shown_games b ON b.match_id = a.match_id';
+// Wins are a's. As teammates that is also b's, and as opponents b won the rest.
+const TOTALS = `a.discord_id AS one, b.discord_id AS two,
+  sum(a.team = b.team) AS together, sum(a.team = b.team AND a.win) AS together_wins,
+  sum(a.team != b.team) AS against, sum(a.team != b.team AND a.win) AS against_wins`;
+
+const person = (m) => ({ id: m.discord_id, name: m.riot_id, avatar: m.avatar });
+const totals = (p) => ({
+  together: { games: p?.together ?? 0, wins: p?.together_wins ?? 0 },
+  against: { games: p?.against ?? 0, wins: p?.against_wins ?? 0 },
+});
+
 export function createStats(ids, champions) {
   const byKey = new Map(champions.map((c) => [c.key, {
     name: c.name, image: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/champion/${c.id}.png` }]));
 
-  const game = (g) => ({
-    id: g.match_id, endedAt: g.ended_at, seconds: g.seconds, win: g.win === 1,
-    champion: byKey.get(g.champion) ?? null, // null: released since the bot's list was made
+  const champion = (key) => byKey.get(key) ?? null; // null: released since the bot's list was made
+  const match = (g) => ({ id: g.match_id, endedAt: g.ended_at, seconds: g.seconds });
+  const line = (g) => ({
+    win: g.win === 1, champion: champion(g.champion),
     kills: g.kills, deaths: g.deaths, assists: g.assists, cs: g.cs, vision: g.vision, pentas: g.pentas, lp: g.lp,
   });
 
@@ -47,9 +64,48 @@ export function createStats(ids, champions) {
       about('SELECT * FROM shown_rank_days WHERE discord_id = ? ORDER BY day'),
     ])).map((r) => r.results);
     return m && {
-      ...player(m), hidden: m.hidden === 1, games: games.map(game),
+      ...player(m), hidden: m.hidden === 1, games: games.map((g) => ({ ...match(g), ...line(g) })),
       // score: one number for the whole ladder, for charts.
       history: days.map((d) => ({ day: d.day, rank: rank(d), score: score(d), wins: d.wins, losses: d.losses })),
+    };
+  }
+
+  async function allDuos(env) {
+    const [members, pairs] = (await env.DB.batch([
+      env.DB.prepare('SELECT * FROM members'),
+      // Comparing the IDs counts each pair once.
+      env.DB.prepare(`SELECT ${TOTALS} ${SHARED} AND a.discord_id < b.discord_id GROUP BY one, two`),
+    ])).map((r) => r.results);
+    const byId = new Map(members.map((m) => [m.discord_id, person(m)]));
+    return { duos: pairs.map((p) => ({ players: [byId.get(p.one), byId.get(p.two)], ...totals(p) })) };
+  }
+
+  // Everything is in the order asked for: a first, then b.
+  async function oneDuo(env, a, b) {
+    const about = (sql) => env.DB.prepare(sql).bind(a, b);
+    const pair = `${SHARED} WHERE a.discord_id = ?1 AND b.discord_id = ?2`;
+    const [members, [sums], best, games] = (await env.DB.batch([
+      about(`${MEMBERS} WHERE m.discord_id IN (?1, ?2)`),
+      about(`SELECT ${TOTALS} ${pair} GROUP BY one, two`),
+      about(`SELECT a.champion AS mine, b.champion AS theirs, count(*) AS games, sum(a.win) AS wins
+        ${pair} AND a.team = b.team GROUP BY mine, theirs
+        ORDER BY wins DESC, games, max(a.ended_at) DESC LIMIT ${BEST}`),
+      // Two rows for each match, one per player.
+      about(`SELECT * FROM shown_games WHERE discord_id IN (?1, ?2) AND match_id IN (
+        SELECT a.match_id ${pair} ORDER BY a.ended_at DESC, a.match_id DESC LIMIT ${RECENT})
+        ORDER BY ended_at DESC, match_id DESC`),
+    ])).map((r) => r.results);
+    const players = [a, b].map((id) => members.find((m) => m.discord_id === id));
+    if (a === b || players.includes(undefined)) return null;
+    const theirs = new Map(games.filter((g) => g.discord_id === b).map((g) => [g.match_id, g]));
+    return {
+      players: players.map((m) => ({ ...person(m), hidden: m.hidden === 1 })),
+      ...totals(sums),
+      best: best.map((c) => ({ champions: [champion(c.mine), champion(c.theirs)], games: c.games, wins: c.wins })),
+      games: games.filter((g) => g.discord_id === a).map((g) => {
+        const other = theirs.get(g.match_id);
+        return { ...match(g), together: g.team === other.team, lines: [line(g), line(other)] };
+      }),
     };
   }
 
@@ -62,8 +118,10 @@ export function createStats(ids, champions) {
         const { results } = await env.DB.prepare(MEMBERS).all();
         return reply(200, { players: results.map(player) });
       }
+      if (pathname === '/api/duos') return reply(200, await allDuos(env));
       const id = /^\/api\/players\/(\w+)$/.exec(pathname)?.[1];
-      const found = id && await onePlayer(env, id);
+      const [, a, b] = /^\/api\/duos\/(\w+)\/(\w+)$/.exec(pathname) ?? [];
+      const found = id ? await onePlayer(env, id) : a && await oneDuo(env, a, b);
       return found ? reply(200, found) : reply(404, { error: 'Not found' });
     } catch (e) {
       console.error(e);

@@ -178,8 +178,10 @@ Send it as `Authorization: Bearer <key>`.
 |---|---|
 | `GET /api/players` | Every linked member: rank, wins, losses and LP this week |
 | `GET /api/players/<Discord ID>` | The same for one member, with their last 20 games and up to a year of daily ranks |
+| `GET /api/duos` | Every pair of members who have shared a game: games and wins as teammates and as opponents |
+| `GET /api/duos/<Discord ID>/<Discord ID>` | One pair, with their 5 best champion pairs and last 20 shared games. Opponent wins are the first member's |
 
-Members who use `/privacy` have `hidden: true` and no games or history. Their rank still shows, as it does
+Members who use `/privacy` have `hidden: true` and no games, history or duos. Their rank still shows, as it does
 on the leaderboard.
 
 **Replace the Riot key**
