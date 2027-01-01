@@ -5,7 +5,7 @@ import { getServerMember } from "./discord";
 const WEEK = 7 * 24 * 60 * 60; // seconds
 
 // BETTER_AUTH_SECRET and BETTER_AUTH_URL are read from the environment by the library.
-// There is no database: the session is an encrypted cookie that only this server can read.
+// It is given no database: the session is an encrypted cookie that only this server can read.
 export const auth = betterAuth({
   session: {
     expiresIn: WEEK,

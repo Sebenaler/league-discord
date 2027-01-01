@@ -26,6 +26,8 @@ npm run build  # also checks types
 | `src/app/` | Pages and the layout around them |
 | `src/components/` | Pieces of the interface |
 | `src/lib/` | Data and rules, with no React |
+| `src/db/` | The database: its tables and the connection |
+| `drizzle/` | Every change made to the tables, in order, as SQL |
 
 ## Where the stats come from
 
@@ -36,12 +38,34 @@ longer to appear. If the bot cannot be reached and there is no recent answer, th
 The rank chart leaves a gap for days the bot did not save, such as while someone hides their results. It
 needs at least two days to draw.
 
+## Database
+
+What members write is kept in Postgres, hosted by [Neon](https://neon.com). Stats are not: they stay in the
+bot's own database.
+
+To change a table:
+
+1. Edit `src/db/schema.ts`.
+2. Run `npm run db:generate -- --name what_changed`. It writes the SQL to `drizzle/`.
+3. Read the SQL, then commit it. Never edit a file that has already been merged; add another.
+
+Merging to `main` runs any new files on the live database, then builds the site. If one fails, the build
+stops and the old site stays up. The old site keeps running until the new one is ready, so a change must
+work with both: add a column in one pull request, and remove one only after nothing uses it.
+
+Tests run the same files on a throwaway Postgres, so they need no setup.
+
+### Connect it to Vercel
+
+In the Vercel project, open **Storage**, create a **Neon** database and connect it to **Production** only.
+This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+
 ## Signing in
 
 Discord confirms who someone is and whether they are in the server. Anyone else is refused. The site asks
 for their identity and their profile in the server, not their email.
 
-There is no database. The session is an encrypted cookie that lasts a week, so someone who leaves the
+Sessions are not in the database. Each one is an encrypted cookie that lasts a week, so someone who leaves the
 server loses access within a week. To sign everyone out at once, change `BETTER_AUTH_SECRET`.
 
 Functions that return private data call `requireMember()` themselves, so a new page cannot forget to.
