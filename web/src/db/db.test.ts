@@ -5,8 +5,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import { MAX_COMMENT } from "../lib/comment-text";
 import { commentsOn, removeComment, saveComment } from "./comments";
-import { addReaction, reactionsOn, removeReaction } from "./reactions";
 import { comments, members } from "./schema";
+import { addReaction, reactionsOn, removeReaction } from "./reactions";
 
 // Postgres itself, running inside the test, set up by the same files as the live database.
 let db: ReturnType<typeof drizzle>;
