@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHECKS, RANKED_5S } from '../src/live.js';
+import { RANKED_5S } from '../src/api.js';
+import { CHECKS } from '../src/live.js';
 import { createApp } from '../src/app.js';
 import { champions, ids, player, world } from './world.js';
 

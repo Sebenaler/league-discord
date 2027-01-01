@@ -259,10 +259,16 @@ test('results: the busiest run stays under 50 calls', async () => {
   }
   w.channels = ['staff'];
   w.db.prepare("INSERT INTO loss_messages (riot_id, message) VALUES ('Faker#NA1', 'x')").run();
+  for (let n = 0; n < 5; n++) { // Ranked 5s games to save in the same run
+    w.db.prepare('INSERT INTO fives (discord_id, total, shown_since, due_since) VALUES (?, 1, 0, 1)').run(`x${n}`);
+    w.matches[`NA1_5${n}`] = match([`p-x${n}`]);
+    w.matches[`NA1_5${n}`].info.queueId = 710;
+  }
   w.calls = 0;
   await report(w);
   assert.equal(w.results.length, 6);
   assert.equal(w.staff.length, 1);
+  assert.equal(w.db.prepare('SELECT count(*) n FROM games_5s').get().n, 1);
   assert.ok(w.calls <= 50, `used ${w.calls} calls`);
   console.log(`calls in the busiest results run: ${w.calls}`);
 });

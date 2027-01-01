@@ -30,9 +30,9 @@ export type GameLine = {
   pentas: number;
   lp: number | null; // null if unknown
 };
-export type Game = Match & GameLine;
+export type Game = Match & { queue: string } & GameLine; // queue: like "Ranked 5s"
 // A match with the members who played in it. The bot does not save anyone else's stats.
-export type GameDetails = Match & { players: (Pick<Player, "id" | "name" | "avatar"> & GameLine & { side: "blue" | "red" })[] };
+export type GameDetails = Match & { queue: string } & { players: (Pick<Player, "id" | "name" | "avatar"> & GameLine & { side: "blue" | "red" })[] };
 
 // games are newest first and history is oldest first. Both are empty if hidden is true.
 export type PlayerProfile = Player & { hidden: boolean; games: Game[]; history: Day[] };
