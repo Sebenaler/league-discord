@@ -21,7 +21,11 @@ export async function saveComment(db: Db, author: { id: string; name: string }, 
   await db.insert(comments).values({ matchId, authorId: author.id, body });
 }
 
-// Does nothing unless the comment is theirs.
-export const removeComment = (db: Db, authorId: string, id: number) => db
-  .delete(comments)
-  .where(and(eq(comments.id, id), eq(comments.authorId, authorId)));
+// Does nothing unless the comment is theirs. Returns whether it was.
+export async function removeOwnComment(db: Db, authorId: string, id: number) {
+  const gone = await db.delete(comments).where(and(eq(comments.id, id), eq(comments.authorId, authorId))).returning({ id: comments.id });
+  return gone.length > 0;
+}
+
+// Whoever wrote it, so check that the person asking is staff first.
+export const removeAnyComment = (db: Db, id: number) => db.delete(comments).where(eq(comments.id, id));
