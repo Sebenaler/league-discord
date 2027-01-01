@@ -52,12 +52,12 @@ test('live: Ranked 5s names both teams, but not players Riot hides', async () =>
 });
 
 test('live: hidden members are not looked up, and not named in a friend\'s game', async () => {
-  const w = start('u1', 'u2', 'u3');
-  await w.privacy('u2', 'hide');
-  await w.privacy('u3', 'hide');
-  w.live = [game(RANKED_5S, [seat('u1'), seat('u2', 200)]), game(420, [seat('u3')], { gameId: 8 })];
+  const w = start('u1', 'u2', 'u3', 'u4');
+  for (const id of ['u2', 'u3', 'u4']) await w.privacy(id, 'hide');
+  // u4 is a hidden teammate and u2 a hidden opponent.
+  w.live = [game(RANKED_5S, [seat('u1'), seat('u4'), seat('u2', 200)]), game(420, [seat('u3')], { gameId: 8 })];
   const { games } = await live(w);
-  assert.deepEqual(games.map(names), [['u1', null]]);
+  assert.deepEqual(games.map(names), [['u1', null, null]]);
   assert.deepEqual(w.asked, ['p-u1']);
 });
 
