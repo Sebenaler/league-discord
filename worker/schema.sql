@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS pending (
 CREATE TABLE IF NOT EXISTS week_start (
   discord_id TEXT PRIMARY KEY, score INTEGER, games INTEGER NOT NULL
 );
+-- Weekly awards, held until the next recap. Each has one winner.
+CREATE TABLE IF NOT EXISTS awards (discord_id TEXT NOT NULL, award TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS parties (
   id TEXT PRIMARY KEY, host TEXT NOT NULL, mode TEXT NOT NULL, note TEXT,
   players TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
@@ -37,6 +39,20 @@ CREATE TABLE IF NOT EXISTS due (
 );
 -- Games already posted, so none counts twice.
 CREATE TABLE IF NOT EXISTS results (id TEXT PRIMARY KEY, ended_at INTEGER NOT NULL);
+-- Stats from finished Solo/Duo games, kept until the member unlinks. champion: Riot's numeric key.
+-- cs: lane and neutral minions. team: 100 or 200. lp: the change, or null if unknown.
+-- Anything shown to members must read shown_games below, never this table, or it would show hidden games.
+CREATE TABLE IF NOT EXISTS games (
+  match_id TEXT NOT NULL, discord_id TEXT NOT NULL,
+  ended_at INTEGER NOT NULL, seconds INTEGER NOT NULL,
+  win INTEGER NOT NULL, champion INTEGER NOT NULL,
+  kills INTEGER NOT NULL, deaths INTEGER NOT NULL, assists INTEGER NOT NULL,
+  cs INTEGER NOT NULL, vision INTEGER NOT NULL, pentas INTEGER NOT NULL,
+  team INTEGER NOT NULL, lp INTEGER,
+  PRIMARY KEY (match_id, discord_id)
+);
+CREATE INDEX IF NOT EXISTS games_by_member ON games (discord_id, ended_at);
+CREATE INDEX IF NOT EXISTS games_by_time ON games (ended_at);
 -- One row per timer, plus 'riot' for the API key. alerted: staff have been told.
 CREATE TABLE IF NOT EXISTS health (
   job TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0,
@@ -44,6 +60,9 @@ CREATE TABLE IF NOT EXISTS health (
 );
 -- Members who chose to hide their results. Their games are never looked up or posted.
 CREATE TABLE IF NOT EXISTS hide_live (discord_id TEXT PRIMARY KEY);
+-- The saved games that may be shown: only linked members who do not hide their results.
+CREATE VIEW IF NOT EXISTS shown_games AS SELECT * FROM games
+  WHERE discord_id IN (SELECT discord_id FROM members) AND discord_id NOT IN (SELECT discord_id FROM hide_live);
 -- streak: wins in a row, or losses in a row as a negative number. wins and losses
 -- are the season totals at that point, which show whether any games were missed.
 CREATE TABLE IF NOT EXISTS streaks (
@@ -60,4 +79,11 @@ CREATE TABLE IF NOT EXISTS boosts (discord_id TEXT PRIMARY KEY, games INTEGER NO
 -- Custom messages for when a player loses a ranked game. One is picked at random.
 CREATE TABLE IF NOT EXISTS loss_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, riot_id TEXT NOT NULL COLLATE NOCASE, message TEXT NOT NULL
+);
+-- The mystery champion for each UTC day, by Riot's numeric key. Kept for a month so none repeats.
+CREATE TABLE IF NOT EXISTS puzzles (day TEXT PRIMARY KEY, champion INTEGER NOT NULL);
+-- Guesses at recent puzzles, in the order they were made.
+CREATE TABLE IF NOT EXISTS guesses (
+  day TEXT NOT NULL, discord_id TEXT NOT NULL, champion INTEGER NOT NULL,
+  PRIMARY KEY (day, discord_id, champion)
 );

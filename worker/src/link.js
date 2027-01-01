@@ -34,7 +34,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
       embeds: [{
         title: 'Prove this account is yours',
         color: TEAL,
-        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank and Solo/Duo results in this server. Use \`/privacy\` to hide your results, or \`/unlink\` to stop.`,
+        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank and Solo/Duo results in this server, and the bot saves the stats from those games. Use \`/privacy\` to hide your results, or \`/unlink\` to stop and delete them.`,
         thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/profileicon/${icon}.png` },
         fields: [{ name: 'Account', value: riotId.replace(/([\\*_~`|])/g, '\\$1') }],
       }],
@@ -53,6 +53,10 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     const old = await env.DB.prepare('SELECT discord_id FROM members WHERE puuid = ? AND discord_id != ?')
       .bind(p.puuid, userId).first();
     await env.DB.batch([
+      // Saved games and awards go if the member had another account, or the account had another member.
+      ...['games', 'awards'].map((table) => env.DB
+        .prepare(`DELETE FROM ${table} WHERE discord_id IN (SELECT discord_id FROM members WHERE (puuid = ?) != (discord_id = ?))`)
+        .bind(p.puuid, userId)),
       env.DB.prepare('DELETE FROM members WHERE puuid = ? OR discord_id = ?').bind(p.puuid, userId),
       env.DB.prepare('INSERT INTO members (discord_id, puuid, riot_id, tier, division, lp, wins, losses, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(userId, p.puuid, p.riot_id,
         rank.tier, rank.division, rank.lp, rank.wins, rank.losses, Date.now()),
@@ -70,13 +74,13 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
   async function unlink(env, userId, everything) {
     const linked = await env.DB.prepare('SELECT 1 FROM members WHERE discord_id = ?').bind(userId).first();
     if (!linked && !everything) {
-      return { content: 'You do not have a linked account. To delete your gold and parties too, choose `everything: True`.' };
+      return { content: 'You do not have a linked account. To delete your gold, guesses and parties too, choose `everything: True`.' };
     }
     if (linked) await syncRole(env, userId, undefined);
     await forget(env, userId);
     if (everything) await forgetExtras(env, userId);
     if (linked) await postLeaderboard(env).catch((e) => console.error(e.message));
-    const extras = everything ? ' Your gold, shop roles and parties are gone too.' : '';
+    const extras = everything ? ' Your gold, guesses, shop roles and parties are gone too.' : '';
     return { content: `Done. Your stored League data and rank role are gone.${extras} Messages already posted in the server stay there.` };
   }
 
@@ -91,7 +95,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
       env.DB.prepare('DELETE FROM streaks WHERE discord_id = ?').bind(userId),
       env.DB.prepare('DELETE FROM due WHERE discord_id = ?').bind(userId),
     ]);
-    return { content: 'Your results are hidden, and the bot no longer looks up your games. That also means they do not earn gold. Your rank, leaderboard place and rank alerts still show.' };
+    return { content: 'Your results are hidden, and the bot no longer looks up your games. That also means they do not earn gold. Stats saved earlier are hidden too, and `/unlink` deletes them. Your rank, leaderboard place and rank alerts still show.' };
   }
 
   return { startLink, verifyLink, unlink, setPrivacy };

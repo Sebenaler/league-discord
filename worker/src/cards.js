@@ -1,15 +1,15 @@
 import { ranks } from '../../server.config.js';
 import { formatRank, rankName, text, title, V2 } from './ranks.js';
-import { mention, pick } from './ui.js';
+import { GOLD, mention, pick } from './ui.js';
 
 // The cards posted in chat. Each is one container; `pack` puts them into messages.
 const FIRE = 0xff7a1a, ICE = 0x6ec6ff, RED = 0xcd4545, GREY = 0x5c6370;
-const NO_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
+export const NO_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
 // Discord's limits for one message. Characters are kept a little lower.
 const MAX_PARTS = 40, MAX_TEXT = 3800;
 
-const rankColor = (tier) => ranks.find((r) => r.name === title(tier)).color;
-const record = (m) => {
+export const rankColor = (tier) => ranks.find((r) => r.name === title(tier)).color;
+export const record = (m) => {
   const games = m.wins + m.losses;
   return games ? ` · ${Math.round((m.wins / games) * 100)}% win rate · ${m.wins}W ${m.losses}L` : '';
 };
@@ -18,8 +18,8 @@ const crestUrl = (crests, tier) => {
   const id = /:(\d+)>$/.exec(crests[tier] ?? '')?.[1];
   return id && `https://cdn.discordapp.com/emojis/${id}.png?size=128`;
 };
-const card = (accent_color, ...components) => ({ type: 17, accent_color, components });
-const withPicture = (content, url) => (url ? { type: 9, components: [text(content)], accessory: { type: 11, media: { url } } } : text(content));
+export const card = (accent_color, ...components) => ({ type: 17, accent_color, components });
+export const withPicture = (content, url) => (url ? { type: 9, components: [text(content)], accessory: { type: 11, media: { url } } } : text(content));
 
 // news: an alert from rankNews.
 export function rankCard({ kind, id, from, to }, crests = {}) {
@@ -59,6 +59,9 @@ export function lossCard(message, stats, champion, seconds) {
     text(`### 💀 ${message}`),
     text(`-# ${champion ? `${champion.name} · ` : ''}${stats.kills}/${stats.deaths}/${stats.assists} · ${cs} CS · ${time}`));
 }
+
+export const recordCard = (id, records, game, shame) => card(shame ? RED : GOLD,
+  text(`## ${shame ? '💀' : '🏆'} New server record\n${mention(id)}\n${records.join('\n')}\n-# ${game} · See them all with \`/hall\``));
 
 const parts = (c) => 1 + [...(c.components ?? []), ...(c.accessory ? [c.accessory] : [])].reduce((n, x) => n + parts(x), 0);
 const letters = (c) => (c.content?.length ?? 0) + (c.components ?? []).reduce((n, x) => n + letters(x), 0);

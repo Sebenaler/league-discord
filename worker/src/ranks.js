@@ -23,11 +23,15 @@ export const V2 = 1 << 15; // Discord's layout-based messages
 export const text = (content) => ({ type: 10, content });
 const line = { type: 14, divider: true, spacing: 1 };
 
-// Shop titles by member ID.
-export const titleNames = (ids, worn) => new Map(worn.flatMap((t) => {
-  const item = ids.shop.find((s) => s.id === t.role_id);
-  return item ? [[t.discord_id, item.name]] : [];
-}));
+// Shop titles by member ID, followed by any weekly awards.
+export function titleNames(ids, worn, awards = []) {
+  const names = new Map(worn.flatMap((t) => {
+    const item = ids.shop.find((s) => s.id === t.role_id);
+    return item ? [[t.discord_id, item.name]] : [];
+  }));
+  for (const { discord_id: id, award } of awards) names.set(id, names.has(id) ? `${names.get(id)} · ${award}` : award);
+  return names;
+}
 
 // gains: LP this week by member ID.
 export function leaderboardMessage(members, { crests = {}, gains = new Map(), titles = new Map(), now = Date.now() } = {}) {

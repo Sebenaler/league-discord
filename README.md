@@ -15,12 +15,23 @@ Cloudflare's free plan.
 - **Match results.** Posts each finished Solo/Duo game with the score and LP change.
 - **Alert cards and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
+- **Weekly awards.** The recap also hands out Most Deaths, Ward Hater, CS Goblin and Carried by
+  Friends. Winners wear the award by their name until the next recap. It takes at least 3 saved games
+  that week, or 2 wins with a friend for Carried by Friends.
+- **Hall of Fame and Hall of Shame.** `/hall` shows the server's records, such as most kills and worst
+  KDA. Chat gets a card when one is broken. Hidden and unlinked members hold no records.
 - **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
   posts a random one in chat when they lose a Solo/Duo game. Messages can use `{player}`,
   `{champion}`, `{kda}`, `{deaths}` and `{streak}`. The player must have linked their account.
+- **Duo stats.** `/duo` with a friend shows your games, win rate, LP and best champions on the same
+  team, with a verdict. On its own it lists the server's best duos.
+- **Profiles.** `/profile` shows your card, or another member's: rank, LP this week, streak, last 10 games
+  and most played champions. Games count from when the bot started saving them.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
   from ranked games and `/daily`, to spend in `/shop`
   on titles, double gold and roasts.
+- **Guess the Champion.** `/guess` is a daily puzzle with one mystery champion for everyone, six guesses
+  and a clue after each. Solving it sooner pays more gold.
 - **Server as code.** Channels, roles, permissions, AutoMod and onboarding are built from
   [`server.config.js`](server.config.js).
 
@@ -71,10 +82,11 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - Tokens live in Cloudflare secrets and a local `.env` that Git ignores.
 - Roles members can get for themselves are checked for moderator permissions during setup.
 - Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
-- `/privacy` hides a member's results. The bot then stops looking up their games at all.
-- `/unlink` deletes a member's stored League data, including loss messages written for them. With
-  `everything: True` it also deletes their gold, shop roles and parties. Messages already posted stay
-  in Discord.
+- `/privacy` hides a member's results. The bot then stops looking up their games at all, and
+  leaves the stats it saved earlier out of everything it shows.
+- `/unlink` deletes a member's stored League data, including stats from their games and loss messages
+  written for them. With `everything: True` it also deletes their gold, guesses, shop roles and parties.
+  Messages already posted stay in Discord. Linking a different account deletes the old one's games.
 
 ## Project layout
 
@@ -120,6 +132,12 @@ You need Node 22.19 or newer, a free Cloudflare account and a Riot API key.
 Setup never deletes anything. It does change three server-wide settings: members cannot ping
 @everyone, verification is at least Medium, and notifications default to mentions only. It is set up
 for NA; other regions need the two hosts in [`api.js`](worker/src/api.js) changed.
+
+**Update the bot**
+
+Update the database before deploying new code. From `worker/`, run the `d1 execute` command from step
+9 again. It only adds tables that are missing, so it is safe to repeat. Then run `npm run deploy`, or
+merge to `main` if automatic deploys are on.
 
 **Automatic deploys**
 

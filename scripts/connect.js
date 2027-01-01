@@ -83,7 +83,8 @@ async function prepare(guild, app) {
   const [ddragon] = await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();
   const champs = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ddragon}/data/en_US/champion.json`)).json();
   await writeFile(new URL('../worker/src/champions.json', import.meta.url), `${JSON.stringify(
-    Object.values(champs.data).map(({ key, id, name, title, tags }) => ({ key: Number(key), id, name, title, tags })))}\n`);
+    Object.values(champs.data).map(({ key, id, name, title, tags, partype, stats }) =>
+      ({ key: Number(key), id, name, title, tags, resource: partype, range: stats.attackrange })))}\n`);
   await writeFile(new URL('../worker/src/ids.json', import.meta.url), `${JSON.stringify({
     guildId: guild.id, appId: app.id, publicKey,
     leaderboardChannelId: channel.id, leaderboardMessageId: message.id, ddragon, rankRoles, shop, crests,
@@ -106,7 +107,7 @@ async function activate(guild, app) {
     { name: 'link', description: 'Link your League account and join the leaderboard',
       options: [{ type: 3, name: 'riot_id', description: 'Your Riot ID, like Name#NA1', required: true, max_length: 40 }] },
     { name: 'unlink', description: 'Remove your League account and its stored data', options: [
-      { type: 5, name: 'everything', description: 'Also delete your gold, shop roles and parties' }] },
+      { type: 5, name: 'everything', description: 'Also delete your gold, guesses, shop roles and parties' }] },
     { name: 'privacy', description: 'Choose whether the server sees your Solo/Duo results', options: [
       { type: 3, name: 'results', description: 'Hidden games do not earn gold', required: true,
         choices: [{ name: 'Show', value: 'show' }, { name: 'Hide', value: 'hide' }] }] },
@@ -114,8 +115,12 @@ async function activate(guild, app) {
       { type: 3, name: 'mode', description: 'What are you playing?', required: true,
         choices: Object.keys(MODES).map((m) => ({ name: m, value: m })) },
       { type: 3, name: 'note', description: 'For example: Gold+, need a support', max_length: 200 }] },
+    { name: 'profile', description: "See a member's rank, recent games and most played champions", options: [
+      { type: 6, name: 'member', description: 'Leave empty to see your own' }] },
     { name: 'gold', description: 'Your gold and the richest members' },
     { name: 'daily', description: 'Claim your free daily gold' },
+    { name: 'guess', description: "Guess today's mystery champion for gold", options: [
+      { type: 3, name: 'champion', description: 'Leave empty to see your clues so far', max_length: 40, autocomplete: true }] },
     { name: 'shop', description: 'Spend gold on titles, double gold and roasts' },
     { name: 'lossmessage', description: 'Custom messages for when a player loses a ranked game',
       defaultMemberPermissions: PermissionFlagsBits.ManageMessages, options: [
@@ -125,6 +130,9 @@ async function activate(guild, app) {
         { type: 1, name: 'remove', description: 'Remove a message', options: [
           { type: 4, name: 'number', description: 'The number shown by /lossmessage list', required: true }] },
       ] },
+    { name: 'duo', description: 'See how you and a friend do together, or the best duos', options: [
+      { type: 6, name: 'friend', description: 'Leave empty for the best duos in the server' }] },
+    { name: 'hall', description: 'The best and worst games on the server' },
     { name: 'champ', description: 'Get a random champion to play', options: [
       { type: 3, name: 'class', description: 'Limit to one class',
         choices: ['Assassin', 'Fighter', 'Mage', 'Marksman', 'Support', 'Tank'].map((c) => ({ name: c, value: c })) }] },
