@@ -96,6 +96,7 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 | `scripts/setup.js` | Builds the server from the design. Safe to run again |
 | `scripts/connect.js` | Links the Worker to Discord |
 | `worker/` | The bot and its database schema |
+| [`web/`](web) | The companion website, in progress |
 | `test/`, `worker/test/` | Tests, run against fake Discord and Riot APIs and a real SQLite database |
 
 Run the tests with `npm ci` and `npm test`. They need no accounts or keys.
