@@ -48,11 +48,14 @@ export function winRate({ wins, losses }: Player): number | null {
 
 export type SortKey = "rank" | "winRate" | "weekLp";
 
-// Best first. Players without a value go last, and ties are broken by rank.
-export function sortPlayers(players: Player[], key: SortKey): Player[] {
-  const value = (p: Player) => (key === "winRate" ? winRate(p) : p.weekLp) ?? -Infinity;
+// Best first, or worst first if reversed. Players without a value always go last, and ties are broken by rank.
+export function sortPlayers(players: Player[], key: SortKey, reversed = false): Player[] {
+  const value = (p: Player) => (key === "rank" ? p.rank : key === "winRate" ? winRate(p) : p.weekLp);
+  const way = reversed ? -1 : 1;
   return players.toSorted((a, b) => {
-    const [x, y] = key === "rank" ? [0, 0] : [value(a), value(b)];
-    return x === y ? compareRank(a.rank, b.rank) : y - x;
+    const [x, y] = [value(a), value(b)];
+    if (x === null || y === null) return Number(x === null) - Number(y === null) || compareRank(a.rank, b.rank);
+    const byValue = typeof x === "number" && typeof y === "number" ? y - x : 0;
+    return way * byValue || (key === "rank" ? way : 1) * compareRank(a.rank, b.rank);
   });
 }

@@ -15,29 +15,36 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 
 export function Leaderboard({ players }: { players: Player[] }) {
   const [sortKey, setSortKey] = useState<SortKey>("rank");
+  const [reversed, setReversed] = useState(false);
+
+  // A new column starts with the best. Choosing the same one again turns it round.
+  function choose(key: SortKey) {
+    setReversed(key === sortKey && !reversed);
+    setSortKey(key);
+  }
 
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-panel">
       <table className="w-full text-left whitespace-nowrap">
-        <caption className="sr-only">Players, best first. Column buttons change the order.</caption>
+        <caption className="sr-only">Players. Column buttons sort them, and pressing one again reverses the order.</caption>
         <thead className="border-b border-line text-sm text-muted">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">Player</th>
             {COLUMNS.map(({ key, label }) => (
-              <th key={key} scope="col" aria-sort={key === sortKey ? "descending" : undefined} className="px-4 py-3 font-medium">
+              <th key={key} scope="col" aria-sort={key !== sortKey ? undefined : reversed ? "ascending" : "descending"} className="px-4 py-3 font-medium">
                 <button
                   type="button"
-                  onClick={() => setSortKey(key)}
+                  onClick={() => choose(key)}
                   className={`cursor-pointer hover:text-foreground ${key === sortKey ? "text-gold" : ""}`}
                 >
-                  {label} <span aria-hidden className={key === sortKey ? "" : "invisible"}>▼</span>
+                  {label} <span aria-hidden className={key === sortKey ? "" : "invisible"}>{key === sortKey && reversed ? "▲" : "▼"}</span>
                 </button>
               </th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {sortPlayers(players, sortKey).map((player) => (
+          {sortPlayers(players, sortKey, reversed).map((player) => (
             <PlayerRow key={player.id} player={player} />
           ))}
         </tbody>
