@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import { MAX_COMMENT } from "../lib/comment-text";
-import { commentsOn, removeComment, saveComment } from "./comments";
+import { commentsOn, removeAnyComment, removeOwnComment, saveComment } from "./comments";
 import { comments, members } from "./schema";
 import { addReaction, reactionsOn, removeReaction } from "./reactions";
 
@@ -47,12 +47,16 @@ test("lists one game's comments, oldest first, with each author's latest name", 
   expect(list.map((c) => [c.author, c.body])).toEqual([["New Name", "first"], ["Baron Snacks", "second"]]);
 });
 
-test("deletes a comment only for its author", async () => {
+test("deletes a comment only for its author, or for staff", async () => {
   const [{ id }] = await write("mine");
-  await removeComment(db, "2", id);
+  expect(await removeOwnComment(db, "2", id)).toBe(false);
   expect(await commentsOn(db, "NA1_1")).toHaveLength(1);
-  await removeComment(db, "1", id);
+  expect(await removeOwnComment(db, "1", id)).toBe(true);
   expect(await commentsOn(db, "NA1_1")).toHaveLength(0);
+  const [a] = await write("a");
+  await write("b");
+  await removeAnyComment(db, a.id); // for staff
+  expect((await commentsOn(db, "NA1_1")).map((c) => c.body)).toEqual(["b"]);
 });
 
 test("keeps one reaction per person and emoji, and removes only your own", async () => {

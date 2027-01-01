@@ -32,7 +32,7 @@ export function CommentThread({ gameId, comments }: { gameId: string; comments: 
     if (!body) return setProblem("Write something first.");
     setText("");
     run(
-      { add: { id: -Date.now(), author: "You", body, when: "Saving…", mine: true, saving: true } },
+      { add: { id: -Date.now(), author: "You", body, when: "Saving…", canDelete: false, saving: true } },
       () => addCommentAction(gameId, body),
       () => setText((now) => now || body), // give it back, unless they started another
     );
@@ -46,11 +46,11 @@ export function CommentThread({ gameId, comments }: { gameId: string; comments: 
           <li key={c.id} className={`rounded-lg border border-line bg-panel px-4 py-3 ${c.saving ? "opacity-60" : ""}`}>
             <div className="flex items-baseline justify-between gap-4 text-sm text-muted">
               <p className="min-w-0 wrap-anywhere"><span className="font-semibold text-foreground">{c.author}</span> · {c.when}</p>
-              {c.mine && !c.saving && (
+              {c.canDelete && (
                 <button
                   type="button"
                   className="cursor-pointer hover:text-loss"
-                  onClick={() => { if (confirm("Delete this comment?")) run({ remove: c.id }, () => deleteCommentAction(c.id)); }}
+                  onClick={() => { if (confirm(`Delete this comment by ${c.author}?`)) run({ remove: c.id }, () => deleteCommentAction(c.id)); }}
                 >
                   Delete
                 </button>
