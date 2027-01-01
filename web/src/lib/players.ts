@@ -1,3 +1,4 @@
+import type { Day } from "./history";
 import { compareRank, type Rank } from "./rank";
 
 // What the bot sends. Change it together with worker/src/stats.js.
@@ -10,6 +11,24 @@ export type Player = {
   losses: number;
   weekLp: number | null; // null if the week's starting rank is unknown
 };
+
+export type Game = {
+  id: string;
+  endedAt: number; // milliseconds
+  seconds: number;
+  win: boolean;
+  champion: { name: string; image: string } | null; // null if too new for the bot to know
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  vision: number;
+  pentas: number;
+  lp: number | null; // null if unknown
+};
+
+// games are newest first and history is oldest first. Both are empty if hidden is true.
+export type PlayerProfile = Player & { hidden: boolean; games: Game[]; history: Day[] };
 
 // From 0 to 1, or null with no games.
 export function winRate({ wins, losses }: Player): number | null {

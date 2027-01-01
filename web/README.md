@@ -33,6 +33,9 @@ The site's server asks the bot's stats API and shares the answer between everyon
 more than five minutes old. The bot itself checks ranks every few minutes, so a new rank can take a little
 longer to appear. If the bot cannot be reached and there is no recent answer, the page says so.
 
+The rank chart leaves a gap for days the bot did not save, such as while someone hides their results. It
+needs at least two days to draw.
+
 ## Signing in
 
 Discord confirms who someone is and whether they are in the server. Anyone else is refused. The site asks
