@@ -13,7 +13,7 @@ Cloudflare's free plan.
 - **Leaderboard.** One message that redraws itself with a podium, rank crests, win rates and LP
   gained this week.
 - **Match results.** Posts each finished Solo/Duo game with the score and LP change.
-- **Alerts and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
+- **Alert cards and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
 - **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
   posts a random one in chat when they lose a Solo/Duo game. Messages can use `{player}`,
@@ -53,6 +53,9 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
   otherwise the click is tried again on the new version. ([`party.js`](worker/src/party.js))
 - **Never announcing twice.** A game is recorded before it is posted, and only the refresh that saw
   the old rank announces a change, even when two timers overlap.
+- **Not repeating rank news.** Winning and losing around a border would announce the same promotion
+  again and again, so only new highs are posted, plus the first tier drop after each one. A long fall
+  lowers the high, so a comeback counts. ([`reports.js`](worker/src/reports.js))
 - **Finding games without watching for them.** The rank refresh notices when someone's win or loss
   total moves, so the bot only looks up matches that exist. If two games finished at once, it leaves
   the LP change out rather than show a wrong number.

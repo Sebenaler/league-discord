@@ -1,6 +1,7 @@
 import { discord, getAccount, getSoloRank } from './api.js';
+import { rankCard } from './cards.js';
 import { leaderboardMessage, title, titleNames } from './ranks.js';
-import { rankAlert, score } from './reports.js';
+import { rankNews, score } from './reports.js';
 
 // The free plan allows 50 outgoing calls per run. A member needs at most 4.
 const PER_RUN = 10;
@@ -91,6 +92,7 @@ export function createMembers(ids) {
     }
     // Two refreshes can overlap. Only the one that sees the old numbers notes the new
     // games for results.js, and only the one that sees the old rank announces the change.
+    const news = rankNews(m, rank);
     const played = rank.wins + rank.losses > m.wins + m.losses;
     const saved = await env.DB.batch([
       ...(played ? [env.DB.prepare(`INSERT INTO due (discord_id, games, score, since)
@@ -98,12 +100,12 @@ export function createMembers(ids) {
           AND discord_id NOT IN (SELECT discord_id FROM hide_live)
         ON CONFLICT (discord_id) DO UPDATE SET tries = 0`)
         .bind(score(m), m.checked_at - RANK_DELAY, m.discord_id, m.puuid, m.wins, m.losses)] : []),
-      env.DB.prepare(`UPDATE members SET tier=?, division=?, lp=?, wins=?, losses=?, avatar=?
+      env.DB.prepare(`UPDATE members SET tier=?, division=?, lp=?, wins=?, losses=?, avatar=?, high=?, dropped=?
         WHERE discord_id=? AND puuid=? AND tier IS ? AND division IS ?`)
-        .bind(rank.tier, rank.division, rank.lp, rank.wins, rank.losses, avatar, m.discord_id, m.puuid, m.tier, m.division),
+        .bind(rank.tier, rank.division, rank.lp, rank.wins, rank.losses, avatar, news.high, news.dropped, m.discord_id, m.puuid, m.tier, m.division),
     ]);
     const { meta } = saved.at(-1);
-    return { rank, alert: meta.changes ? rankAlert(m, rank) : null };
+    return { rank, alert: meta.changes && news.alert ? rankCard(news.alert, ids.crests) : null };
   }
 
   // Updates the members who have waited longest. Returns any rank alerts.
