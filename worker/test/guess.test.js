@@ -111,7 +111,7 @@ test('guess: repeats and unknown names are free, and six wrong guesses reveal th
   assert.match(await w.guess('u1', 'Zed'), /Out of guesses. It was \*\*Lux\*\*/);
   assert.match(await w.guess('u1', 'Lux'), /Out of guesses/);
   assert.equal(w.used('u1'), 6);
-  assert.equal(w.gold('u1'), undefined);
+  assert.equal(w.gold('u1'), 500); // a new wallet, and no prize
   assert.equal(w.chat.length, 0);
 });
 
@@ -140,7 +140,7 @@ test('guess: guesses sent together are paid once and stay within the limit', asy
   for (const name of ['Ahri', 'Annie', 'Garen', 'Syndra', 'Zed']) await w.guess('u2', name);
   await Promise.all([w.guess('u2', "Kai'Sa"), w.guess('u2', "Vel'Koz"), w.guess('u2', 'Lux')]);
   assert.equal(w.used('u2'), 6);
-  assert.ok([undefined, 525].includes(w.gold('u2')));
+  assert.equal(w.gold('u2'), w.chat.length === 2 ? 525 : 500);
 });
 
 test('guess: the prize stands when chat cannot be reached', async () => {
