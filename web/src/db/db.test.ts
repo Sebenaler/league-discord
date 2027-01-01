@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
-import { comments, MAX_COMMENT, members } from "./schema";
+import { MAX_COMMENT } from "../lib/comment-text";
+import { commentsOn, removeComment, saveComment } from "./comments";
+import { comments, members } from "./schema";
 
 // Postgres itself, running inside the test, set up by the same files as the live database.
 let db: ReturnType<typeof drizzle>;
@@ -34,4 +36,20 @@ test("needs a known author, and deletes their comments with them", async () => {
   await write("theirs", "2");
   await db.delete(members).where(eq(members.id, "1"));
   expect((await db.select().from(comments)).map((c) => c.body)).toEqual(["theirs"]);
+});
+
+test("lists one game's comments, oldest first, with each author's latest name", async () => {
+  await saveComment(db, { id: "3", name: "Old Name" }, "NA1_1", "first");
+  await saveComment(db, { id: "1", name: "Baron Snacks" }, "NA1_1", "second");
+  await saveComment(db, { id: "3", name: "New Name" }, "NA1_2", "another game");
+  const list = await commentsOn(db, "NA1_1");
+  expect(list.map((c) => [c.author, c.body])).toEqual([["New Name", "first"], ["Baron Snacks", "second"]]);
+});
+
+test("deletes a comment only for its author", async () => {
+  const [{ id }] = await write("mine");
+  await removeComment(db, "2", id);
+  expect(await commentsOn(db, "NA1_1")).toHaveLength(1);
+  await removeComment(db, "1", id);
+  expect(await commentsOn(db, "NA1_1")).toHaveLength(0);
 });
