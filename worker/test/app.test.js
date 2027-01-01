@@ -48,6 +48,22 @@ test('repeated link requests do not reach Riot', async () => {
   assert.match(w.replies.at(-1).content, /Wait/);
 });
 
+test('a wrong name also has to wait, and leaves nothing that could be verified', async () => {
+  const w = world();
+  const real = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = (url, init) => (String(url).includes('/accounts/') ? (asked++, new Response('', { status: 404 })) : real(url, init));
+  await w.link('u1', 'Nobody#NA1');
+  await w.link('u1', 'Nobody#NA2');
+  assert.equal(asked, 1);
+  assert.match(w.replies.at(-1).content, /Wait/);
+  await w.verify('u1');
+  assert.match(w.replies.at(-1).content, /expired/);
+  w.db.exec('UPDATE pending SET expires_at = expires_at - 21000'); // 21 seconds later
+  await w.link('u1', 'Nobody#NA1');
+  assert.equal(asked, 2);
+});
+
 test('a reply that fails once is sent again', async () => {
   const w = world();
   w.replyFails = 1;

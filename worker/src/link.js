@@ -13,8 +13,13 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     const match = /^\s*([^#]{3,16}?)\s*#\s*([^#\s]{3,5})\s*$/u.exec(input);
     if (!match) return { content: 'That does not look like a Riot ID. Use the format `Name#NA1`.' };
     // expires_at is a fixed time after the last request, so it doubles as a cooldown.
-    const last = await env.DB.prepare('SELECT expires_at FROM pending WHERE discord_id = ?').bind(userId).first();
-    if (last && last.expires_at - LINK_MINUTES * 60_000 > Date.now() - COOLDOWN) {
+    // Saved before asking Riot, so wrong names cannot be sent quickly to use up the Riot key's limit.
+    // It replaces any earlier request, and cannot be verified until the real one is saved below.
+    const expires = Date.now() + LINK_MINUTES * 60_000;
+    const { meta } = await env.DB.prepare(`INSERT INTO pending VALUES (?, '', '', -1, ?) ON CONFLICT (discord_id) DO UPDATE
+      SET puuid = '', riot_id = '', icon = -1, expires_at = excluded.expires_at WHERE expires_at <= ?`)
+      .bind(userId, expires, expires - COOLDOWN).run();
+    if (!meta.changes) {
       return { content: 'You just did that. Wait a few seconds and try again.' };
     }
     let account, summoner;
@@ -44,7 +49,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
 
   async function verifyLink(env, userId) {
     const p = await env.DB.prepare('SELECT * FROM pending WHERE discord_id = ?').bind(userId).first();
-    if (!p || p.expires_at < Date.now()) return { content: 'This link request expired. Use `/link` again.' };
+    if (!p?.puuid || p.expires_at < Date.now()) return { content: 'This link request expired. Use `/link` again.' };
     const { profileIconId } = await getSummoner(env, p.puuid);
     if (profileIconId !== p.icon) {
       return { content: 'Your icon has not changed yet. Riot can take a minute to update, so wait a moment and press **Verify** again.' };

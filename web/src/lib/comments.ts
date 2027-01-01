@@ -41,8 +41,7 @@ export async function addComment(gameId: unknown, typed: unknown): Promise<strin
   try {
     // The database cannot check this, because games are in the bot's database.
     if (typeof gameId !== "string" || !await getGame(gameId)) return "This game is no longer shown.";
-    await saveComment(getDb(), me, gameId, body);
-    return null;
+    return await saveComment(getDb(), me, gameId, body) ? null : "You are commenting very quickly. Wait a minute, then try again.";
   } catch (e) {
     console.error("Could not save a comment", e);
     return FAILED;

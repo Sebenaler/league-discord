@@ -73,8 +73,9 @@ site to delete all they wrote, using the same key the site uses to read stats.
 Discord confirms who someone is and whether they are in the server. Anyone else is refused. The site asks
 for their identity and their profile in the server, not their email.
 
-Sessions are not in the database. Each one is an encrypted cookie that lasts a week, so someone who leaves the
-server loses access within a week. To sign everyone out at once, change `BETTER_AUTH_SECRET`.
+Sessions are not in the database. Each one is an encrypted cookie that lasts a week, and the site asks
+the bot whether that person is still in the server, so anyone who leaves or is banned loses access within about
+five minutes. If the bot or Discord cannot answer, the cookie is trusted until they can. To sign everyone out at once, change `BETTER_AUTH_SECRET`.
 
 Staff can delete anyone's comment. They are the same people as in the bot: anyone who can manage messages in
 the server. The site asks the bot each time, so it does not wait for them to sign in again.
