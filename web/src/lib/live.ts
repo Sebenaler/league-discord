@@ -6,7 +6,7 @@ export type LivePlayer = {
   side: Side;
   champion: Champion | null; // null if too new for the bot to know
   member: Pick<Player, "id" | "name" | "avatar" | "rank"> | null;
-  name: string | null; // the Riot ID of an opponent in Ranked 5s
+  name: string | null; // the Riot ID of someone else, only in Ranked 5s
 };
 export type LiveGame = {
   id: string;

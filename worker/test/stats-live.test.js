@@ -42,13 +42,13 @@ test('live: friends in the same game share one, and strangers are only a champio
     ] }] });
 });
 
-test('live: Ranked 5s names opponents, but not other teammates or players Riot hides', async () => {
+test('live: Ranked 5s names both teams, but not players Riot hides', async () => {
   const w = start('u1');
   w.live = [game(RANKED_5S, [seat('u1'), seat('mate'), seat('enemy', 200),
     seat('x', 200, { puuid: null }), seat('y', 200, { riotId: 'Ahri' }), seat('z', 200, { riotId: null })])];
   const { games: [g] } = await live(w);
   assert.equal(g.queue, 'Ranked 5s');
-  assert.deepEqual(names(g), ['u1', null, 'enemy#TAG', null, null, null]);
+  assert.deepEqual(names(g), ['u1', 'mate#TAG', 'enemy#TAG', null, null, null]);
 });
 
 test('live: hidden members are not looked up, and not named in a friend\'s game', async () => {
