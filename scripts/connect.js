@@ -114,6 +114,8 @@ async function activate(guild, app) {
       { type: 3, name: 'mode', description: 'What are you playing?', required: true,
         choices: Object.keys(MODES).map((m) => ({ name: m, value: m })) },
       { type: 3, name: 'note', description: 'For example: Gold+, need a support', max_length: 200 }] },
+    { name: 'profile', description: "See a member's rank, recent games and most played champions", options: [
+      { type: 6, name: 'member', description: 'Leave empty to see your own' }] },
     { name: 'gold', description: 'Your gold and the richest members' },
     { name: 'daily', description: 'Claim your free daily gold' },
     { name: 'shop', description: 'Spend gold on titles, double gold and roasts' },
