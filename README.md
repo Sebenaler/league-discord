@@ -47,6 +47,7 @@ flowchart LR
   W -- messages, roles --> D
   W <--> R[Riot API]
   W <--> DB[(D1 database)]
+  S[Website] -- secret key --> W
 ```
 
 The bot has no always-on connection. It wakes for a command or a timer, then stops.
@@ -82,6 +83,8 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 
 - Every request must carry a valid, recent Discord signature. ([`verify.js`](worker/src/verify.js))
 - Tokens live in Cloudflare secrets and a local `.env` that Git ignores.
+- The stats API only reads, and answers nobody without its key. It leaves out hidden results.
+  ([`stats.js`](worker/src/stats.js))
 - Roles members can get for themselves are checked for moderator permissions during setup.
 - Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
 - `/privacy` hides a member's results. The bot then stops looking up their games and saving
@@ -157,6 +160,27 @@ Merging to `main` can deploy the bot once the tests pass. To set it up:
 
 Two things stay manual. **Before** merging, add new tables or columns to the live database; the
 deploy stops if any are missing. **After** merging, run `npm run activate` if slash commands changed.
+
+**Stats API**
+
+The website reads stats from the bot with a secret key. Until you set one, the API refuses everyone. This
+makes a key, saves it in `.env` and gives it to the bot:
+
+```
+KEY=$(openssl rand -hex 32)
+printf '\nSTATS_KEY=%s\n' "$KEY" >> .env
+printf %s "$KEY" | npx wrangler secret put STATS_KEY --config worker/wrangler.jsonc
+```
+
+Send it as `Authorization: Bearer <key>`.
+
+| Request | Answer |
+|---|---|
+| `GET /api/players` | Every linked member: rank, wins, losses and LP this week |
+| `GET /api/players/<Discord ID>` | The same for one member, with their last 20 games and up to a year of daily ranks |
+
+Members who use `/privacy` have `hidden: true` and no games or history. Their rank still shows, as it does
+on the leaderboard.
 
 **Replace the Riot key**
 

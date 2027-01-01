@@ -1,7 +1,7 @@
 export const TIERS = ['CHALLENGER', 'GRANDMASTER', 'MASTER', 'DIAMOND', 'EMERALD',
   'PLATINUM', 'GOLD', 'SILVER', 'BRONZE', 'IRON'];
 const DIVISIONS = ['I', 'II', 'III', 'IV'];
-const APEX = 3; // Challenger, Grandmaster and Master have no divisions
+export const APEX = 3; // Challenger, Grandmaster and Master have no divisions
 
 export const title = (tier) => (tier ? tier[0] + tier.slice(1).toLowerCase() : 'Unranked');
 
