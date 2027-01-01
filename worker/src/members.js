@@ -1,4 +1,5 @@
 import { discord, getAccount, getSoloRank } from './api.js';
+import { shownAwards } from './awards.js';
 import { rankCard } from './cards.js';
 import { leaderboardMessage, title, titleNames } from './ranks.js';
 import { rankNews, score } from './reports.js';
@@ -36,7 +37,7 @@ export function createMembers(ids) {
   // Deletes everything stored about a member's League account.
   const forget = (env, discordId) => env.DB.batch([
     env.DB.prepare('DELETE FROM loss_messages WHERE riot_id IN (SELECT riot_id FROM members WHERE discord_id = ?)').bind(discordId),
-    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games'].map((table) => env.DB
+    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games', 'awards'].map((table) => env.DB
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
   ]);
 
@@ -54,17 +55,18 @@ export function createMembers(ids) {
   }
 
   async function postLeaderboard(env) {
-    const [{ results: members }, { results: starts }, { results: worn }] = await env.DB.batch([
+    const [{ results: members }, { results: starts }, { results: worn }, { results: awards }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members'),
       env.DB.prepare('SELECT * FROM week_start WHERE score IS NOT NULL'),
       env.DB.prepare('SELECT * FROM titles WHERE worn = 1'),
+      shownAwards(env),
     ]);
     const start = new Map(starts.map((w) => [w.discord_id, w.score]));
     const gains = new Map(members.filter((m) => m.tier && start.has(m.discord_id))
       .map((m) => [m.discord_id, score(m) - start.get(m.discord_id)]));
     await discord(env, 'PATCH',
       `/channels/${ids.leaderboardChannelId}/messages/${ids.leaderboardMessageId}`,
-      leaderboardMessage(members, { crests: ids.crests, gains, titles: titleNames(ids, worn) }));
+      leaderboardMessage(members, { crests: ids.crests, gains, titles: titleNames(ids, worn, awards) }));
   }
 
   // Returns { rank, alert }, or null if there is nothing to report.

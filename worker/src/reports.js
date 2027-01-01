@@ -1,3 +1,4 @@
+import { awardField, pickAwards, saveAwards, weekStats } from './awards.js';
 import { TIERS } from './ranks.js';
 import { GOLD, mention } from './ui.js';
 
@@ -45,10 +46,11 @@ export function rankNews(before, after) {
 }
 
 export async function weeklyRecap(env) {
-  const [{ results: members }, { results: starts }, { results: rich }] = await env.DB.batch([
+  const [{ results: members }, { results: starts }, { results: rich }, { results: stats }] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM members'),
     env.DB.prepare('SELECT * FROM week_start'),
     env.DB.prepare('SELECT * FROM wallets ORDER BY gold DESC LIMIT 1'),
+    weekStats(env),
   ]);
   const start = new Map(starts.map((s) => [s.discord_id, s]));
   const rows = members.filter((m) => start.has(m.discord_id)).map((m) => {
@@ -64,12 +66,15 @@ export async function weeklyRecap(env) {
   if (down?.lp < 0) fields.push({ name: '📉 Biggest fall', value: `${mention(down.id)}: ${down.lp} LP` });
   if (busy?.games > 0) fields.push({ name: '🎮 Most games', value: `${mention(busy.id)}: ${busy.games} ranked games` });
   if (fields.length && rich[0]) fields.push({ name: '💰 Richest', value: `${mention(rich[0].discord_id)}: ${rich[0].gold} gold` });
+  const awards = pickAwards(stats);
+  fields.push(...awards.map(awardField));
   return {
     message: fields.length ? { embeds: [{ title: 'Weekly Recap', color: GOLD, fields }], allowed_mentions: { parse: [] } } : null,
     // Run after posting, so a failed post does not lose the week.
     startNewWeek: () => env.DB.batch([
       env.DB.prepare('DELETE FROM week_start'),
       ...members.map((m) => weekStart(env, m.discord_id, m)),
+      ...saveAwards(env, awards),
       env.DB.prepare('DELETE FROM parties WHERE created_at < ?').bind(Date.now() - 2 * 86_400_000),
       env.DB.prepare('DELETE FROM results WHERE ended_at < ?').bind(Date.now() - 7 * 86_400_000),
     ]),

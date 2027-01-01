@@ -1,4 +1,5 @@
 import { discord, getMatch, getMatchIds } from './api.js';
+import { shownAwards } from './awards.js';
 import { lossCard } from './cards.js';
 import { openWallet, reward } from './gold.js';
 import { lossMessage } from './losses.js';
@@ -90,13 +91,14 @@ export function createResults(ids, champions, { refreshMember }) {
   // Finds and posts the games behind each win or loss that the rank refresh noticed.
   // Returns cards for any rank changes, streaks and custom loss messages.
   async function report(env, note) {
-    const [{ results: visible }, { results: due }, { results: saved }, { results: worn }, { results: boosted }, { results: lossMessages }] = await env.DB.batch([
+    const [{ results: visible }, { results: due }, { results: saved }, { results: worn }, { results: boosted }, { results: lossMessages }, { results: awards }] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM members WHERE discord_id NOT IN (SELECT discord_id FROM hide_live)'),
       env.DB.prepare('SELECT * FROM due ORDER BY tries, since'),
       env.DB.prepare('SELECT * FROM streaks'),
       env.DB.prepare('SELECT * FROM titles WHERE worn = 1'),
       env.DB.prepare('SELECT * FROM boosts WHERE games > 0'),
       env.DB.prepare('SELECT * FROM loss_messages'),
+      shownAwards(env),
     ]);
     const members = new Map(visible.map((m) => [m.discord_id, m]));
     const before = new Map(due.map((d) => [d.discord_id, d]));
@@ -130,7 +132,7 @@ export function createResults(ids, champions, { refreshMember }) {
     }
     const games = [...wanted].sort((a, b) => ended.get(a) - ended.get(b)).map((id) => ({ id, info: matches.get(id) }));
 
-    const titles = titleNames(ids, worn);
+    const titles = titleNames(ids, worn, awards);
     const streaks = new Map(saved.map((s) => [s.discord_id, s]));
     const boosts = new Map(boosted.map((b) => [b.discord_id, b.games]));
     const alerts = [], failed = new Set(), refreshed = new Set();
