@@ -13,6 +13,7 @@ import { profile } from './profile.js';
 import { weeklyRecap } from './reports.js';
 import { createResults } from './results.js';
 import { createShop } from './shop.js';
+import { createStats } from './stats.js';
 import { EPHEMERAL, GOLD, option, pick, post } from './ui.js';
 import { isFromDiscord } from './verify.js';
 
@@ -27,6 +28,7 @@ export function createApp(ids, champions) {
   const link = createLink(ids, members);
   const shop = createShop(ids, members);
   const guess = createGuess(ids, champions);
+  const stats = createStats(ids, champions);
 
   async function announce(env, news) {
     for (const message of pack(news.filter(Boolean))) await say(env, message);
@@ -105,6 +107,7 @@ export function createApp(ids, champions) {
 
   return {
     async fetch(request, env, ctx) {
+      if (new URL(request.url).pathname.startsWith('/api/')) return stats(request, env);
       if (request.method !== 'POST') return new Response('League leaderboard is running.');
       const body = await request.text();
       if (!await isFromDiscord(request, body, ids.publicKey)) return new Response('Bad signature', { status: 401 });
