@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { sortPlayers, winRate, type Player, type SortKey } from "@/lib/players";
 import { formatRank } from "@/lib/rank";
+import { Avatar } from "./avatar";
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "rank", label: "Rank" },
@@ -44,11 +45,17 @@ export function Leaderboard({ players }: { players: Player[] }) {
 }
 
 function PlayerRow({ player }: { player: Player }) {
-  const { name, rank, wins, losses, weekLp } = player;
+  const { avatar, rank, wins, losses, weekLp } = player;
+  const [name, tag] = player.name.split("#");
   const rate = winRate(player);
   return (
     <tr>
-      <th scope="row" className="px-4 py-3 font-semibold">{name}</th>
+      <th scope="row" className="px-4 py-3 font-semibold">
+        <span className="flex items-center gap-3">
+          <Avatar name={name} url={avatar} />
+          <span>{name} <span className="text-sm font-normal text-muted">#{tag}</span></span>
+        </span>
+      </th>
       <td className="px-4 py-3">
         {formatRank(rank)} {rank && <span className="text-sm text-muted">{rank.lp} LP</span>}
       </td>

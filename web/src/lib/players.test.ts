@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { sortPlayers, winRate, type Player } from "./players";
 
 const player = (name: string, changes: Partial<Player> = {}): Player => ({
-  id: name, name, rank: { tier: "GOLD", division: "I", lp: 0 }, wins: 5, losses: 5, weekLp: 0, ...changes,
+  id: name, name, avatar: null, rank: { tier: "GOLD", division: "I", lp: 0 }, wins: 5, losses: 5, weekLp: 0, ...changes,
 });
 const names = (players: Player[]) => players.map((p) => p.name);
 

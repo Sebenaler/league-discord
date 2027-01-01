@@ -1,8 +1,10 @@
 import { compareRank, type Rank } from "./rank";
 
+// What the bot sends. Change it together with worker/src/stats.js.
 export type Player = {
-  id: string;
-  name: string;
+  id: string; // Discord ID
+  name: string; // Riot ID, like "Baron Snacks#NA1"
+  avatar: string | null;
   rank: Rank | null;
   wins: number;
   losses: number;
