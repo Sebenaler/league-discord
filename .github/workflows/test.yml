@@ -34,6 +34,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - name: Check that every table change has its SQL file
+        run: npm run db:generate && test -z "$(git status --porcelain drizzle)"
       - run: npm test
       - run: npm run build
         env: # the build needs values, but not real ones
