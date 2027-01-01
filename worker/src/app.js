@@ -3,6 +3,7 @@ import { pack } from './cards.js';
 import { duo } from './duo.js';
 import { daily, gold } from './gold.js';
 import { hall } from './hall.js';
+import { createGuess } from './guess.js';
 import { createHealth } from './health.js';
 import { createLink } from './link.js';
 import { lossCommand, suggestPlayers } from './losses.js';
@@ -25,6 +26,7 @@ export function createApp(ids, champions) {
   const results = createResults(ids, champions, members);
   const link = createLink(ids, members);
   const shop = createShop(ids, members);
+  const guess = createGuess(ids, champions);
 
   async function announce(env, news) {
     for (const message of pack(news.filter(Boolean))) await say(env, message);
@@ -63,7 +65,7 @@ export function createApp(ids, champions) {
       if (kind === 'lfg') return partyButton(env, i, ids, later);
       return null;
     }
-    if (i.type === 4) return suggestPlayers(env, i);
+    if (i.type === 4) return i.data.name === 'guess' ? guess.suggest(env, i) : suggestPlayers(env, i);
     if (i.type !== 2) return null;
     const commands = { lfg, gold, daily, shop: shop.open, lossmessage: lossCommand, champ: () => champ(i),
       duo: () => duo(env, i, champions),
@@ -120,6 +122,8 @@ export function createApp(ids, champions) {
         work = () => link.unlink(env, userId, option(i, 'everything') === true);
       } else if (i.type === 2 && i.data.name === 'privacy') {
         work = () => link.setPrivacy(env, userId, i.data.options[0].value === 'hide');
+      } else if (i.type === 2 && i.data.name === 'guess') {
+        work = () => guess.play(env, i);
       } else if (i.type === 3 && i.data.custom_id === 'link:verify') {
         work = () => link.verifyLink(env, userId);
       } else if (i.type === 3 && i.data.custom_id.startsWith('shop:')) {
