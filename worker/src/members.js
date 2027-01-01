@@ -1,6 +1,7 @@
 import { discord, getAccount, getSoloRank } from './api.js';
 import { shownAwards } from './awards.js';
 import { rankCard } from './cards.js';
+import { saveDay } from './history.js';
 import { leaderboardMessage, title, titleNames } from './ranks.js';
 import { rankNews, score } from './reports.js';
 
@@ -37,7 +38,7 @@ export function createMembers(ids) {
   // Deletes everything stored about a member's League account.
   const forget = (env, discordId) => env.DB.batch([
     env.DB.prepare('DELETE FROM loss_messages WHERE riot_id IN (SELECT riot_id FROM members WHERE discord_id = ?)').bind(discordId),
-    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games', 'awards'].map((table) => env.DB
+    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games', 'awards', 'rank_days'].map((table) => env.DB
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
   ]);
 
@@ -106,8 +107,9 @@ export function createMembers(ids) {
       env.DB.prepare(`UPDATE members SET tier=?, division=?, lp=?, wins=?, losses=?, avatar=?, high=?, dropped=?
         WHERE discord_id=? AND puuid=? AND tier IS ? AND division IS ?`)
         .bind(rank.tier, rank.division, rank.lp, rank.wins, rank.losses, avatar, news.high, news.dropped, m.discord_id, m.puuid, m.tier, m.division),
+      saveDay(env, m),
     ]);
-    const { meta } = saved.at(-1);
+    const { meta } = saved.at(-2); // the members update
     return { rank, alert: meta.changes && news.alert ? rankCard(news.alert, ids.crests) : null };
   }
 

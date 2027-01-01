@@ -1,4 +1,5 @@
 import { awardField, pickAwards, saveAwards, weekStats } from './awards.js';
+import { deleteOldDays } from './history.js';
 import { TIERS } from './ranks.js';
 import { GOLD, mention } from './ui.js';
 
@@ -79,6 +80,7 @@ export async function weeklyRecap(env) {
       env.DB.prepare('DELETE FROM results WHERE ended_at < ?').bind(Date.now() - 7 * 86_400_000),
       env.DB.prepare("DELETE FROM guesses WHERE day < date('now', '-1 day')"),
       env.DB.prepare("DELETE FROM puzzles WHERE day < date('now', '-31 days')"),
+      deleteOldDays(env),
     ]),
   };
 }

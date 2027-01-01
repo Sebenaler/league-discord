@@ -27,6 +27,8 @@ Cloudflare's free plan.
   team, with a verdict. On its own it lists the server's best duos.
 - **Profiles.** `/profile` shows your card, or another member's: rank, LP this week, streak, last 10 games
   and most played champions. Games count from when the bot started saving them.
+- **Rank history.** The bot saves each member's rank once a day and keeps it for a year, ready for the
+  website to chart.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
   from ranked games and `/daily`, to spend in `/shop`
   on titles, double gold and roasts.
@@ -82,11 +84,12 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - Tokens live in Cloudflare secrets and a local `.env` that Git ignores.
 - Roles members can get for themselves are checked for moderator permissions during setup.
 - Bot messages cannot ping anyone unless the code names who, and `/lfg` notes cannot contain links.
-- `/privacy` hides a member's results. The bot then stops looking up their games at all, and
-  leaves the stats it saved earlier out of everything it shows.
-- `/unlink` deletes a member's stored League data, including stats from their games and loss messages
-  written for them. With `everything: True` it also deletes their gold, guesses, shop roles and parties.
-  Messages already posted stay in Discord. Linking a different account deletes the old one's games.
+- `/privacy` hides a member's results. The bot then stops looking up their games and saving
+  their rank history, and leaves what it saved earlier out of everything it shows.
+- `/unlink` deletes a member's stored League data, including rank history, stats from their games and
+  loss messages written for them. With `everything: True` it also deletes their gold, guesses, shop roles
+  and parties. Messages already posted stay in Discord. Linking a different account deletes the old one's
+  games and rank history.
 
 ## Project layout
 
