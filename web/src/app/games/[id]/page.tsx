@@ -30,7 +30,7 @@ async function Game({ id }: { id: string }) {
   return (
     <>
       <h1 className="text-3xl font-bold">{title(game)}</h1>
-      <p className="mt-2 text-muted">Ranked Solo/Duo · {formatLength(game.seconds)} · {ago(game.endedAt)}</p>
+      <p className="mt-2 text-muted">{game.queue} · {formatLength(game.seconds)} · {ago(game.endedAt)}</p>
       <Reactions gameId={game.id} />
       {sides.map(({ side, players }) => (
         <section key={side}>

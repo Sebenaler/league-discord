@@ -34,7 +34,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
       embeds: [{
         title: 'Prove this account is yours',
         color: TEAL,
-        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank and Solo/Duo results in this server, and the bot saves your daily rank and the stats from those games. Use \`/privacy\` to hide your results, or \`/unlink\` to stop and delete them.`,
+        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank, Solo/Duo results and Ranked 5s games to this server, and the bot saves your daily rank and the stats from those games. Use \`/privacy\` to hide your results, or \`/unlink\` to stop and delete them.`,
         thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/profileicon/${icon}.png` },
         fields: [{ name: 'Account', value: riotId.replace(/([\\*_~`|])/g, '\\$1') }],
       }],
@@ -54,7 +54,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
       .bind(p.puuid, userId).first();
     await env.DB.batch([
       // Saved games, awards and rank history go if the member had another account, or the account had another member.
-      ...['games', 'awards', 'rank_days'].map((table) => env.DB
+      ...['games', 'awards', 'rank_days', 'games_5s', 'fives'].map((table) => env.DB
         .prepare(`DELETE FROM ${table} WHERE discord_id IN (SELECT discord_id FROM members WHERE (puuid = ?) != (discord_id = ?))`)
         .bind(p.puuid, userId)),
       env.DB.prepare('DELETE FROM members WHERE puuid = ? OR discord_id = ?').bind(p.puuid, userId),
@@ -94,13 +94,15 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
   async function setPrivacy(env, userId, hide) {
     if (!hide) {
       await env.DB.prepare('DELETE FROM hide_live WHERE discord_id = ?').bind(userId).run();
-      return { content: 'Your Solo/Duo results will be shown from now on.' };
+      return { content: 'Your results will be shown from now on.' };
     }
     await env.DB.batch([
       env.DB.prepare('INSERT OR IGNORE INTO hide_live VALUES (?)').bind(userId),
       // Otherwise a later streak could give away how hidden games went.
       env.DB.prepare('DELETE FROM streaks WHERE discord_id = ?').bind(userId),
       env.DB.prepare('DELETE FROM due WHERE discord_id = ?').bind(userId),
+      // Starts again when they show their results, so games played while hidden are never saved.
+      env.DB.prepare('DELETE FROM fives WHERE discord_id = ?').bind(userId),
     ]);
     return { content: 'Your results are hidden, and the bot no longer looks up your games. That also means they do not earn gold. Stats and rank history saved earlier are hidden too, and `/unlink` deletes them. Your rank, leaderboard place and rank alerts still show.' };
   }

@@ -54,7 +54,7 @@ test('stats: a player has their newest 20 games and their rank history', async (
   const p = await read(w, '/api/players/u1');
   assert.equal(p.hidden, false);
   assert.equal(p.games.length, 20);
-  const stats = { seconds: 1805, kills: 5, deaths: 1, assists: 9, cs: 182, vision: 20, pentas: 0 };
+  const stats = { seconds: 1805, queue: 'Ranked Solo/Duo', kills: 5, deaths: 1, assists: 9, cs: 182, vision: 20, pentas: 0 };
   assert.deepEqual(p.games.slice(0, 2), [
     { ...stats, id: 'NA1_23', endedAt: 23, win: false, champion: null, lp: null },
     { ...stats, id: 'NA1_22', endedAt: 22, win: true, lp: 20,
@@ -108,7 +108,7 @@ test('stats: a match lists the members who played, by side', async () => {
   saveGame(w, 2, 'u3');
   const line = { kills: 5, deaths: 1, assists: 9, cs: 182, vision: 20, pentas: 0, lp: 20 };
   const who = { name: 'Faker#NA1', avatar: null };
-  assert.deepEqual(await read(w, '/api/games/NA1_1'), { id: 'NA1_1', endedAt: 5, seconds: 1805, players: [
+  assert.deepEqual(await read(w, '/api/games/NA1_1'), { id: 'NA1_1', endedAt: 5, seconds: 1805, queue: 'Ranked Solo/Duo', players: [
     { ...who, ...line, id: 'u2', side: 'blue', win: true, kills: 8,
       champion: { name: 'Ahri', image: 'https://ddragon.leagueoflegends.com/cdn/1.1.1/img/champion/Ahri.png' } },
     { ...who, ...line, id: 'u1', side: 'red', win: false, champion: null },
@@ -123,4 +123,19 @@ test('stats: a match leaves out hidden members, and is not found without anyone 
   assert.deepEqual((await read(w, '/api/games/NA1_1')).players.map((p) => p.id), ['u2']);
   await w.privacy('u2', 'hide');
   for (const id of ['NA1_1', 'NA1_404', '', "'--"]) assert.equal((await ask(w, `/api/games/${id}`)).status, 404, id);
+});
+
+test('stats: Ranked 5s games are in profiles and have a page, but not in duos', async () => {
+  const w = start();
+  player(w, 'u1'); player(w, 'u2');
+  saveGame(w, 1, 'u1', { ended_at: 1 });
+  for (const who of ['u1', 'u2']) saveGame(w, 2, who, { ended_at: 2, lp: null }, 'games_5s');
+  const both = async () => (await read(w, '/api/players/u1')).games.map((g) => [g.id, g.queue]);
+  assert.deepEqual(await both(), [['NA1_2', 'Ranked 5s'], ['NA1_1', 'Ranked Solo/Duo']]);
+  const g = await read(w, '/api/games/NA1_2');
+  assert.deepEqual([g.queue, g.players.map((p) => p.id)], ['Ranked 5s', ['u1', 'u2']]);
+  assert.deepEqual(await read(w, '/api/duos'), { duos: [] });
+  await w.privacy('u1', 'hide');
+  assert.deepEqual(await both(), []);
+  assert.deepEqual((await read(w, '/api/games/NA1_2')).players.map((p) => p.id), ['u2']);
 });

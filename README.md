@@ -12,7 +12,8 @@ Cloudflare's free plan.
   profile icon. Your rank role then follows your real rank.
 - **Leaderboard.** One message that redraws itself with a podium, rank crests, win rates and LP
   gained this week.
-- **Match results.** Posts each finished Solo/Duo game with the score and LP change.
+- **Match results.** Posts each finished Solo/Duo game with the score and LP change. Ranked 5s games are saved for the
+  website only, and do not count toward gold, streaks, records or duos.
 - **Alert cards and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
   games.
 - **Weekly awards.** The recap also hands out Most Deaths, Ward Hater, CS Goblin and Carried by

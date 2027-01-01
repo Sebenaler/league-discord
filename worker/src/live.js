@@ -1,11 +1,10 @@
 // Games being played right now. Riot answers for one player at a time, and only once the game has started.
-import { getLiveGame } from './api.js';
+import { getLiveGame, RANKED_5S } from './api.js';
 
 // Riot's basic key allows 100 calls in two minutes, and the timers need some of them. So everyone who
 // opens the page within a minute gets the same answer, and with more members than this, they take turns.
 export const CHECKS = 20;
 const KEEP = 60_000;
-export const RANKED_5S = 710; // not in Riot's public list of queues, so taken from real games
 const QUEUES = {
   400: 'Normal Draft', 420: 'Ranked Solo/Duo', 440: 'Ranked Flex', 450: 'ARAM', 480: 'Swiftplay',
   490: 'Quickplay', 700: 'Clash', [RANKED_5S]: 'Ranked 5s', 1700: 'Arena', 2400: 'ARAM: Mayhem',

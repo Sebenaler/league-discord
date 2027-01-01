@@ -16,7 +16,10 @@ export function GameList({ games }: { games: Game[] }) {
         <tbody className="divide-y divide-line">
           {games.map((g) => (
             <tr key={g.id}>
-              <th scope="row" className="px-4 py-3 font-semibold"><Link href={`/games/${g.id}`} className="hover:text-gold"><ChampionName champion={g.champion} /></Link></th>
+              <th scope="row" className="px-4 py-3 font-semibold"><Link href={`/games/${g.id}`} className="flex items-center gap-3 hover:text-gold">
+                <ChampionName champion={g.champion} />
+                {g.queue === "Ranked 5s" && <span className="text-sm font-normal text-muted">{g.queue}</span>}
+              </Link></th>
               <td className={`px-4 py-3 ${g.win ? "text-win" : "text-loss"}`}>{g.win ? "Win" : "Loss"}</td>
               <td className="px-4 py-3">
                 {g.kills} / {g.deaths} / {g.assists}

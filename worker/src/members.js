@@ -1,4 +1,5 @@
 import { discord, getAccount, getSoloRank } from './api.js';
+import { noteFives } from './fives.js';
 import { shownAwards } from './awards.js';
 import { rankCard } from './cards.js';
 import { saveDay } from './history.js';
@@ -38,7 +39,7 @@ export function createMembers(ids) {
   // Deletes everything stored about a member's League account.
   const forget = (env, discordId) => env.DB.batch([
     env.DB.prepare('DELETE FROM loss_messages WHERE riot_id IN (SELECT riot_id FROM members WHERE discord_id = ?)').bind(discordId),
-    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games', 'awards', 'rank_days'].map((table) => env.DB
+    ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games', 'awards', 'rank_days', 'games_5s', 'fives'].map((table) => env.DB
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
   ]);
 
@@ -99,6 +100,7 @@ export function createMembers(ids) {
     const news = rankNews(m, rank);
     const played = rank.wins + rank.losses > m.wins + m.losses;
     const saved = await env.DB.batch([
+      noteFives(env, m, rank.fives),
       ...(played ? [env.DB.prepare(`INSERT INTO due (discord_id, games, score, since)
         SELECT discord_id, wins + losses, ?, ? FROM members WHERE discord_id = ? AND puuid = ? AND wins = ? AND losses = ?
           AND discord_id NOT IN (SELECT discord_id FROM hide_live)

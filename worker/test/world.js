@@ -46,12 +46,14 @@ export function world() {
     if (u.pathname.includes('/summoners/')) return Response.json({ profileIconId: w.icon });
     if (u.pathname.includes('/entries/')) {
       if (w.rankStatus !== 200) return new Response('', { status: w.rankStatus });
-      return Response.json([{ queueType: 'RANKED_SOLO_5x5', tier: w.tier, rank: w.division ?? 'II', leaguePoints: w.lp, wins: w.record[0], losses: w.record[1] }]);
+      return Response.json([{ queueType: 'RANKED_SOLO_5x5', tier: w.tier, rank: w.division ?? 'II', leaguePoints: w.lp, wins: w.record[0], losses: w.record[1] },
+        ...(w.fives ? [{ queueType: 'RANKED_PREMADE_5x5', wins: w.fives, losses: 0 }] : [])]);
     }
     if (u.pathname.endsWith('/ids')) {
       const puuid = u.pathname.split('/').at(-2);
-      w.asked.push(puuid);
-      return Response.json(Object.keys(w.matches).filter((id) => w.matches[id].info.participants.some((p) => p.puuid === puuid)).reverse().slice(0, 5));
+      const queue = Number(u.searchParams.get('queue')), from = Number(u.searchParams.get('startTime')) * 1000;
+      if (queue === 420) w.asked.push(puuid); else (w.askedFives ??= []).push({ puuid, from });
+      return Response.json(Object.keys(w.matches).filter((id) => (w.matches[id].info.queueId ?? 420) === queue && w.matches[id].info.participants.some((p) => p.puuid === puuid)).reverse().slice(0, 5));
     }
     if (u.pathname.endsWith('/guilds/g')) return w.guild ? Response.json(w.guild) : new Response('', { status: 500 });
     if (u.pathname.endsWith('/guilds/g/channels')) return Response.json(w.channels.map((id) => ({ id })));
@@ -140,9 +142,9 @@ export const setGold = (w, user, gold) => w.db.prepare('INSERT OR REPLACE INTO w
 export const lastReply = (w) => w.replies.at(-1).content;
 
 // Puts a finished game straight into the database. Change any column with extra.
-export const saveGame = (w, id, who, extra = {}) => {
+export const saveGame = (w, id, who, extra = {}, table = 'games') => {
   const row = { match_id: `NA1_${id}`, discord_id: who, ended_at: Date.now(), seconds: 1805, win: 1, champion: 103,
     kills: 5, deaths: 1, assists: 9, cs: 182, vision: 20, pentas: 0, team: 100, lp: 20, ...extra };
   const columns = Object.keys(row);
-  w.db.prepare(`INSERT INTO games (${columns}) VALUES (${columns.map(() => '?')})`).run(...Object.values(row));
+  w.db.prepare(`INSERT INTO ${table} (${columns}) VALUES (${columns.map(() => '?')})`).run(...Object.values(row));
 };

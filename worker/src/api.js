@@ -28,9 +28,12 @@ export const getSummoner = (env, puuid) => riot(env, 'na1',
 export async function getSoloRank(env, puuid) {
   const entries = await riot(env, 'na1', `/lol/league/v4/entries/by-puuid/${puuid}`, 'rank');
   const e = entries.find((x) => x.queueType === 'RANKED_SOLO_5x5');
-  return e
-    ? { tier: e.tier, division: e.rank, lp: e.leaguePoints, wins: e.wins, losses: e.losses }
-    : { tier: null, division: null, lp: 0, wins: 0, losses: 0 };
+  const five = entries.find((x) => x.queueType === 'RANKED_PREMADE_5x5');
+  return {
+    ...(e ? { tier: e.tier, division: e.rank, lp: e.leaguePoints, wins: e.wins, losses: e.losses }
+      : { tier: null, division: null, lp: 0, wins: 0, losses: 0 }),
+    fives: five ? five.wins + five.losses : 0, // Ranked 5s games this season
+  };
 }
 
 const orNull = (promise, ...statuses) => promise.catch((e) => {
@@ -39,8 +42,9 @@ const orNull = (promise, ...statuses) => promise.catch((e) => {
 });
 // Newest first. 400: ID from an old API key, which the rank refresh repairs.
 const SOLO_DUO = 420;
-export const getMatchIds = (env, puuid, since) => orNull(riot(env, 'americas',
-  `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${SOLO_DUO}&count=5&startTime=${Math.max(0, Math.floor(since / 1000) - 2 * 3600)}`, 'match list'), 400, 404);
+export const RANKED_5S = 710; // not in Riot's public list of queues, so taken from real games
+export const getMatchIds = (env, puuid, since, queue = SOLO_DUO) => orNull(riot(env, 'americas',
+  `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${queue}&count=5&startTime=${Math.max(0, Math.floor(since / 1000) - 2 * 3600)}`, 'match list'), 400, 404);
 export const getMatch = (env, id) => orNull(riot(env, 'americas', `/lol/match/v5/matches/${id}`, 'match'), 404);
 // Null if they are not in a game. 400: as above.
 export const getLiveGame = (env, puuid) => orNull(riot(env, 'na1',

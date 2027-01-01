@@ -44,6 +44,9 @@ const TOTALS = `a.discord_id AS one, b.discord_id AS two,
   sum(a.team = b.team) AS together, sum(a.team = b.team AND a.win) AS together_wins,
   sum(a.team != b.team) AS against, sum(a.team != b.team AND a.win) AS against_wins`;
 
+// Both kinds of saved game. Duos and everything in Discord use only Solo/Duo.
+const ALL_GAMES = `(SELECT *, 'Ranked Solo/Duo' AS queue FROM shown_games UNION ALL SELECT *, 'Ranked 5s' FROM shown_games_5s)`;
+
 const person = (m) => ({ id: m.discord_id, name: m.riot_id, avatar: m.avatar });
 const totals = (p) => ({
   together: { games: p?.together ?? 0, wins: p?.together_wins ?? 0 },
@@ -66,11 +69,11 @@ export function createStats(ids, champions) {
     const about = (sql) => env.DB.prepare(sql).bind(id);
     const [[m], games, days] = (await env.DB.batch([
       about(`${MEMBERS} WHERE m.discord_id = ?`),
-      about(`SELECT * FROM shown_games WHERE discord_id = ? ORDER BY ended_at DESC, match_id DESC LIMIT ${RECENT}`),
+      about(`SELECT * FROM ${ALL_GAMES} WHERE discord_id = ? ORDER BY ended_at DESC, match_id DESC LIMIT ${RECENT}`),
       about('SELECT * FROM shown_rank_days WHERE discord_id = ? ORDER BY day'),
     ])).map((r) => r.results);
     return m && {
-      ...player(m), hidden: m.hidden === 1, games: games.map((g) => ({ ...match(g), ...line(g) })),
+      ...player(m), hidden: m.hidden === 1, games: games.map((g) => ({ ...match(g), queue: g.queue, ...line(g) })),
       // score: one number for the whole ladder, for charts.
       history: days.map((d) => ({ day: d.day, rank: rank(d), score: score(d), wins: d.wins, losses: d.losses })),
     };
@@ -78,9 +81,9 @@ export function createStats(ids, champions) {
 
   // Null if nobody in it may be shown, which looks the same as a match that was never saved.
   async function oneGame(env, id) {
-    const { results } = await env.DB.prepare(`SELECT g.*, m.riot_id, m.avatar FROM shown_games g
+    const { results } = await env.DB.prepare(`SELECT g.*, m.riot_id, m.avatar FROM ${ALL_GAMES} g
       JOIN members m ON m.discord_id = g.discord_id WHERE g.match_id = ? ORDER BY g.team, g.discord_id`).bind(id).all();
-    return results.length ? { ...match(results[0]),
+    return results.length ? { ...match(results[0]), queue: results[0].queue,
       players: results.map((g) => ({ ...person(g), side: g.team === 100 ? 'blue' : 'red', ...line(g) })) } : null;
   }
 
