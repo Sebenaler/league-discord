@@ -1,3 +1,4 @@
+import { shownAwards } from './awards.js';
 import { card, NO_AVATAR, pack, rankColor, record, withPicture } from './cards.js';
 import { formatRank, text, titleNames } from './ranks.js';
 import { score } from './reports.js';
@@ -15,7 +16,7 @@ export async function profile(env, i, ids, champions) {
   if (i.data.resolved?.users?.[id]?.bot) return whisper('Bots do not have a League profile. Pick a member instead.');
 
   const about = (sql) => env.DB.prepare(sql).bind(id);
-  const [[m], [start], worn, [hidden], [streak], recent, top] = (await env.DB.batch([
+  const [[m], [start], worn, [hidden], [streak], recent, top, awards] = (await env.DB.batch([
     about('SELECT * FROM members WHERE discord_id = ?'),
     about('SELECT score FROM week_start WHERE discord_id = ?'),
     about('SELECT * FROM titles WHERE worn = 1 AND discord_id = ?'),
@@ -24,13 +25,14 @@ export async function profile(env, i, ids, champions) {
     about(`SELECT * FROM shown_games WHERE discord_id = ? ORDER BY ended_at DESC, match_id DESC LIMIT ${RECENT}`),
     about(`SELECT champion, count(*) games, sum(win) wins, avg(kills) kills, avg(deaths) deaths, avg(assists) assists
       FROM shown_games WHERE discord_id = ? GROUP BY champion ORDER BY games DESC, max(ended_at) DESC LIMIT ${TOP}`),
+    shownAwards(env),
   ])).map((r) => r.results);
   if (!m) {
     return whisper(id === self ? 'You have not linked a League account yet. Use `/link` with your Riot ID, like `Name#NA1`.'
       : `${mention(id)} has not linked a League account yet. They can do it with \`/link\`.`);
   }
 
-  const title = titleNames(ids, worn).get(id);
+  const title = titleNames(ids, worn, awards).get(id);
   const crest = ids.crests?.[m.tier];
   const gain = m.tier && typeof start?.score === 'number' ? `${signed(score(m) - start.score)} this week` : '';
   // If the season totals have moved since, newer games are not counted in the streak yet.

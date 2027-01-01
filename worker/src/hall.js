@@ -35,6 +35,9 @@ export const scoresIn = (env, matchId) => env.DB.prepare(`${SCORED} WHERE match_
 
 const holder = (games, { key }) => games.reduce((top, g) => (g[key] !== null && (!top || g[key] > top[key]) ? g : top), null);
 
+// Everyone in the same game with the same number, such as a duo in the longest game.
+const sharing = (games, g, { key }) => games.filter((x) => x.match_id === g.match_id && x[key] === g[key]);
+
 // before: holders just before a game. after: the scores in it. Returns one card for each member who broke a record.
 export function recordCards(before, after, champ) {
   if (!(before[0]?.saved >= QUIET)) return [];
@@ -45,7 +48,8 @@ export function recordCards(before, after, champ) {
   return after.flatMap((g) => {
     const mine = broken.filter((b) => b.now === g);
     return mine.length ? [recordCard(g.discord_id,
-      mine.map(({ r, old }) => `**${r.name}:** ${r.show(g[r.key])}, was ${r.show(old[r.key])} by ${mention(old.discord_id)}`),
+      mine.map(({ r, old }) => `**${r.name}:** ${r.show(g[r.key])}${
+        sharing(after, g, r).filter((x) => x !== g).map((x) => `, shared with ${mention(x.discord_id)}`).join('')}, was ${r.show(old[r.key])} by ${mention(old.discord_id)}`),
       `${champ(g.champion)} · ${g.kills}/${g.deaths}/${g.assists} · ${g.cs} CS · ${clock(g.seconds)}`,
       mine.every((b) => SHAME.includes(b.r)))] : [];
   });
@@ -57,7 +61,8 @@ export async function hall(env, champions) {
   const champ = (key) => champions.find((c) => c.key === key)?.name ?? 'a new champion';
   const list = (records) => records.map((r) => {
     const g = holder(games, r);
-    return `**${r.name}:** ${g ? `${r.show(g[r.key])}\n${mention(g.discord_id)} as ${champ(g.champion)} · <t:${Math.floor(g.ended_at / 1000)}:d>` : 'nobody yet'}`;
+    return `**${r.name}:** ${g ? `${r.show(g[r.key])}\n${
+      sharing(games, g, r).map((x) => `${mention(x.discord_id)} as ${champ(x.champion)}`).join(' and ')} · <t:${Math.floor(g.ended_at / 1000)}:d>` : 'nobody yet'}`;
   }).join('\n\n');
   return post({ embeds: [
     { title: '🏆 Hall of Fame', color: GOLD, description: list(FAME) },

@@ -133,3 +133,10 @@ test('profile: the longest card fits Discord limits', async () => {
   for (let n = 0; n < 30; n++) saveGame(w, n, 'u1', { champion: n % 3, kills: 50, deaths: 50, assists: 50, lp: -100 });
   shown(await w.cmd('u1', 'profile'));
 });
+
+test('profile: shows a weekly award next to the shop title', async () => {
+  const w = world();
+  player(w, 'u1');
+  w.db.exec("INSERT INTO titles VALUES ('u1', 'silly', 1); INSERT INTO awards VALUES ('u1', '🌾 CS Goblin')");
+  assert.match(shown(await w.cmd('u1', 'profile')), /<@u1> · \*Silly · 🌾 CS Goblin\*/);
+});

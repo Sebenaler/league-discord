@@ -198,3 +198,16 @@ test('records: a card with every record fits Discord limits', () => {
   assert.equal(words(card).match(/, was /g).length, 8);
   for (const m of pack(Array(30).fill(card))) assert.ok(words(m).length <= 4000 && m.components.length * 2 <= 40);
 });
+
+test('hall: friends who share a record in one game are both named', async () => {
+  const w = world();
+  player(w, 'u1'); player(w, 'u2');
+  fill(w, 'u1');
+  for (const who of ['u1', 'u2']) saveGame(w, 'long', who, { seconds: 3600, ended_at: 1_700_000_000_000 });
+  saveGame(w, 'later', 'u1', { seconds: 3600, ended_at: 1_700_000_001_000 }); // a tie in another game does not count
+  assert.match(line(await show(w), 'Longest game'), / 60:00\n<@u1> as Ahri and <@u2> as Ahri · /);
+  const game = (id, seconds) => ({ discord_id: id, match_id: 'new', champion: 103, kills: 1, deaths: 1, assists: 1, cs: 1, seconds, longest: seconds });
+  const [card, ...rest] = recordCards([{ ...game('u3', 10), saved: QUIET }], [game('u1', 20), game('u2', 20)], () => 'Ahri');
+  assert.equal(rest.length, 0);
+  assert.match(words(card), /0:20, shared with <@u2>, was 0:10 by <@u3>/);
+});

@@ -74,13 +74,13 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
   async function unlink(env, userId, everything) {
     const linked = await env.DB.prepare('SELECT 1 FROM members WHERE discord_id = ?').bind(userId).first();
     if (!linked && !everything) {
-      return { content: 'You do not have a linked account. To delete your gold and parties too, choose `everything: True`.' };
+      return { content: 'You do not have a linked account. To delete your gold, guesses and parties too, choose `everything: True`.' };
     }
     if (linked) await syncRole(env, userId, undefined);
     await forget(env, userId);
     if (everything) await forgetExtras(env, userId);
     if (linked) await postLeaderboard(env).catch((e) => console.error(e.message));
-    const extras = everything ? ' Your gold, shop roles and parties are gone too.' : '';
+    const extras = everything ? ' Your gold, guesses, shop roles and parties are gone too.' : '';
     return { content: `Done. Your stored League data and rank role are gone.${extras} Messages already posted in the server stay there.` };
   }
 

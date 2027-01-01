@@ -41,7 +41,7 @@ export function createMembers(ids) {
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
   ]);
 
-  // Deletes what is left: gold, shop roles and parties. The roles go first, because
+  // Deletes what is left: gold, guesses, shop roles and parties. The roles go first, because
   // a new wallet starts with gold and could otherwise be used to buy them all.
   // Guesses go together with the wallet, so replaying today's puzzle never adds to old gold.
   async function forgetExtras(env, discordId) {
