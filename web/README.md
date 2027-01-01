@@ -65,7 +65,7 @@ This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 Anyone signed in can react to a game or comment on it, and can remove only their own. Names come from Discord
 and are updated whenever that person does either. `src/lib/reaction-list.ts` has the emoji on offer. If the database cannot be reached, the rest of the page still works.
 
-Both are separate from the bot, so `/unlink` in Discord does not delete them.
+Comments are separate from the bot, so `/unlink` in Discord does not delete them.
 
 ## Signing in
 
