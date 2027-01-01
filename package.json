@@ -10,6 +10,7 @@
     "setup": "node --env-file=.env scripts/setup.js",
     "prepare-worker": "node --env-file=.env scripts/connect.js prepare",
     "deploy": "wrangler deploy --config worker/wrangler.jsonc",
+    "save-config": "COPYFILE_DISABLE=1 tar -cz -C worker wrangler.jsonc src/ids.json src/champions.json | base64 | gh secret set BOT_CONFIG --env production",
     "activate": "node --env-file=.env scripts/connect.js activate",
     "test": "node --test \"**/*.test.js\""
   },

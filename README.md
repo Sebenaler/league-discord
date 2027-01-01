@@ -136,7 +136,23 @@ for NA; other regions need the two hosts in [`api.js`](worker/src/api.js) change
 **Update the bot**
 
 Update the database before deploying new code. From `worker/`, run the `d1 execute` command from step
-9 again. It only adds tables that are missing, so it is safe to repeat. Then run `npm run deploy`.
+9 again. It only adds tables that are missing, so it is safe to repeat. Then run `npm run deploy`, or
+merge to `main` if automatic deploys are on.
+
+**Automatic deploys**
+
+Merging to `main` can deploy the bot once the tests pass. To set it up:
+
+1. In GitHub, go to Settings > Environments. Create `production` and let only `main` deploy to it.
+2. Create a Cloudflare API token with the account permissions **Workers Scripts: Edit** and **D1: Edit**.
+   Save it in that environment as the secret `CLOUDFLARE_API_TOKEN`, and your account ID as
+   `CLOUDFLARE_ACCOUNT_ID`.
+3. Run `npm run save-config` to store the three files Git ignores. It needs the GitHub CLI. Run it
+   again whenever `npm run prepare-worker` changes them.
+4. Set the repository variable `AUTO_DEPLOY` to `true`. Any other value turns deploys off.
+
+Two things stay manual. **Before** merging, add new tables or columns to the live database; the
+deploy stops if any are missing. **After** merging, run `npm run activate` if slash commands changed.
 
 **Replace the Riot key**
 
@@ -146,7 +162,7 @@ it. Members do not need to link again.
 **Replace a deleted channel**
 
 Create a channel with the same name as in `server.config.js`, or run `npm run setup`. Then run
-`npm run prepare-worker` and `npm run deploy`.
+`npm run prepare-worker` and `npm run deploy`. With automatic deploys, also run `npm run save-config`.
 
 ## License and legal
 
