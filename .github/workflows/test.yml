@@ -1,10 +1,13 @@
-name: Test
+name: Test and deploy
 on:
   push:
     branches: [main]
   pull_request:
 permissions:
   contents: read
+# One run at a time per branch, so an older commit never deploys after a newer one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,3 +20,25 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm audit --audit-level=high
+  deploy:
+    needs: test
+    # Set the repository variable AUTO_DEPLOY to true to turn this on.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment: production # only main can read its secrets
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Add this server's own settings
+        run: printf %s "$BOT_CONFIG" | base64 -d | tar -xz -C worker
+        env:
+          BOT_CONFIG: ${{ secrets.BOT_CONFIG }}
+      - name: Check the live database, then deploy
+        run: node scripts/check-db.js && npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
