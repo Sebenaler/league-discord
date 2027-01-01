@@ -189,6 +189,7 @@ printf %s "https://YOUR-SITE" | npx wrangler secret put SITE_URL --config worker
 | `GET /api/live` | Games being played right now, with everyone's champion. Names only members, except in Ranked 5s |
 | `GET /api/duos` | Every pair of members who have shared a game: games and wins as teammates and as opponents |
 | `GET /api/duos/<Discord ID>/<Discord ID>` | One pair, with their 5 best champion pairs and last 20 shared games. Opponent wins are the first member's |
+| `GET /api/staff/<Discord ID>` | Whether someone can manage messages in the server right now |
 
 Members who use `/privacy` have `hidden: true` and no games, history or duos. Their rank still shows, as it does
 on the leaderboard.

@@ -60,10 +60,10 @@ Tests run the same files on a throwaway Postgres, so they need no setup.
 In the Vercel project, open **Storage**, create a **Neon** database and connect it to **Production** only.
 This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 
-## Comments
+## Comments and reactions
 
-Anyone signed in can comment on a game, and can delete only their own comments. Names come from Discord and
-are updated whenever that person comments. If the database cannot be reached, the rest of the page still works.
+Anyone signed in can react to a game or comment on it, and can remove only their own. Names come from Discord
+and are updated whenever that person does either. `src/lib/reaction-list.ts` has the emoji on offer. If the database cannot be reached, the rest of the page still works.
 
 `/unlink` in Discord leaves comments alone, unless someone chooses `everything: True`. The bot then asks the
 site to delete all they wrote, using the same key the site uses to read stats.
@@ -75,5 +75,8 @@ for their identity and their profile in the server, not their email.
 
 Sessions are not in the database. Each one is an encrypted cookie that lasts a week, so someone who leaves the
 server loses access within a week. To sign everyone out at once, change `BETTER_AUTH_SECRET`.
+
+Staff can delete anyone's comment. They are the same people as in the bot: anyone who can manage messages in
+the server. The site asks the bot each time, so it does not wait for them to sign in again.
 
 Functions that return private data call `requireMember()` themselves, so a new page cannot forget to.

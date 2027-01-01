@@ -6,7 +6,7 @@ export type Comment = {
   author: string;
   body: string;
   when: string; // like "3 hours ago"
-  mine: boolean;
+  canDelete: boolean;
 };
 
 // What someone typed, ready to save. Returns null if there is nothing to read in it or it is too long.
