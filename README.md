@@ -18,6 +18,8 @@ Cloudflare's free plan.
 - **Weekly awards.** The recap also hands out Most Deaths, Ward Hater, CS Goblin and Carried by
   Friends. Winners wear the award by their name until the next recap. It takes at least 3 saved games
   that week, or 2 wins with a friend for Carried by Friends.
+- **Hall of Fame and Hall of Shame.** `/hall` shows the server's records, such as most kills and worst
+  KDA. Chat gets a card when one is broken. Hidden and unlinked members hold no records.
 - **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
   posts a random one in chat when they lose a Solo/Duo game. Messages can use `{player}`,
   `{champion}`, `{kda}`, `{deaths}` and `{streak}`. The player must have linked their account.
