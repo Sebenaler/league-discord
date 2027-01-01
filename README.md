@@ -18,6 +18,8 @@ Cloudflare's free plan.
 - **Custom loss messages.** Staff use `/lossmessage add` to write messages for a player, and the bot
   posts a random one in chat when they lose a Solo/Duo game. Messages can use `{player}`,
   `{champion}`, `{kda}`, `{deaths}` and `{streak}`. The player must have linked their account.
+- **Duo stats.** `/duo` with a friend shows your games, win rate, LP and best champions on the same
+  team, with a verdict. On its own it lists the server's best duos.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
   from ranked games and `/daily`, to spend in `/shop`
   on titles, double gold and roasts.
