@@ -31,3 +31,15 @@ test("puts unknown values below negative ones and breaks ties by rank", () => {
   ];
   expect(names(sortPlayers(players, "weekLp"))).toEqual(["falling", "unknown", "new"]);
 });
+
+test("reversed puts the worst first, but still keeps unknown values last", () => {
+  const players = [
+    player("new", { weekLp: null, rank: null, wins: 0, losses: 0 }),
+    player("top", { weekLp: 10, wins: 9, losses: 1, rank: { tier: "DIAMOND", division: "I", lp: 0 } }),
+    player("low", { weekLp: -50, rank: { tier: "IRON", division: "I", lp: 0 } }),
+    player("middle", { weekLp: -50 }),
+  ];
+  expect(names(sortPlayers(players, "rank", true))).toEqual(["low", "middle", "top", "new"]);
+  expect(names(sortPlayers(players, "winRate", true))).toEqual(["middle", "low", "top", "new"]);
+  expect(names(sortPlayers(players, "weekLp", true))).toEqual(["middle", "low", "top", "new"]);
+});
