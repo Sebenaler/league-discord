@@ -50,6 +50,13 @@ export function world() {
       return Response.json(Object.keys(w.matches).filter((id) => w.matches[id].info.participants.some((p) => p.puuid === puuid)).reverse().slice(0, 5));
     }
     if (u.pathname.endsWith('/guilds/g/channels')) return Response.json(w.channels.map((id) => ({ id })));
+    if (u.pathname.includes('/spectator/')) {
+      const puuid = u.pathname.split('/').at(-1);
+      w.asked.push(puuid);
+      if (w.liveStatus?.[puuid]) return new Response('', { status: w.liveStatus[puuid] });
+      const g = w.live?.find((x) => x.participants.some((p) => p.puuid === puuid));
+      return g ? Response.json(g) : new Response('', { status: 404 });
+    }
     if (u.pathname.includes('/match/v5/')) {
       const g = w.matches[u.pathname.split('/').at(-1)];
       return g ? Response.json(g) : new Response('', { status: 404 });

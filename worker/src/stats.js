@@ -2,8 +2,10 @@
 //   GET /api/players        everyone on the leaderboard, in no particular order
 //   GET /api/players/<id>   one of them by Discord ID, with recent games and rank history
 //   GET /api/games/<id>     one match by Riot's match ID, with the members who played in it
+//   GET /api/live           games being played right now, with everyone in them
 //   GET /api/duos           every pair who have shared a game, as teammates or opponents
 //   GET /api/duos/<a>/<b>   one pair, with their best champions together and recent shared games
+import { createLive } from './live.js';
 import { APEX, TIERS } from './ranks.js';
 import { score } from './reports.js';
 
@@ -51,6 +53,7 @@ export function createStats(ids, champions) {
     name: c.name, image: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/champion/${c.id}.png` }]));
 
   const champion = (key) => byKey.get(key) ?? null; // null: released since the bot's list was made
+  const live = createLive(champion, (m) => ({ ...person(m), rank: rank(m) }));
   const match = (g) => ({ id: g.match_id, endedAt: g.ended_at, seconds: g.seconds });
   const line = (g) => ({
     win: g.win === 1, champion: champion(g.champion),
@@ -128,6 +131,7 @@ export function createStats(ids, champions) {
         return reply(200, { players: results.map(player) });
       }
       if (pathname === '/api/duos') return reply(200, await allDuos(env));
+      if (pathname === '/api/live') return reply(200, await live(env));
       const id = /^\/api\/players\/(\w+)$/.exec(pathname)?.[1];
       const gameId = /^\/api\/games\/(\w+)$/.exec(pathname)?.[1];
       const [, a, b] = /^\/api\/duos\/(\w+)\/(\w+)$/.exec(pathname) ?? [];

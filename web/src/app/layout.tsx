@@ -21,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <nav className="flex items-baseline gap-6">
             <Link href="/" className="font-semibold text-gold">League Companion</Link>
             <Link href="/duos" className="text-sm hover:text-gold">Duos</Link>
+            <Link href="/live" className="text-sm hover:text-gold">Live</Link>
           </nav>
           <Suspense>
             <MemberMenu />
