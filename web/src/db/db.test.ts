@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from "vitest";
 import { MAX_COMMENT } from "../lib/comment-text";
 import { commentsOn, removeComment, saveComment } from "./comments";
 import { comments, members } from "./schema";
+import { addReaction, reactionsOn, removeReaction } from "./reactions";
 
 // Postgres itself, running inside the test, set up by the same files as the live database.
 let db: ReturnType<typeof drizzle>;
@@ -52,4 +53,20 @@ test("deletes a comment only for its author", async () => {
   expect(await commentsOn(db, "NA1_1")).toHaveLength(1);
   await removeComment(db, "1", id);
   expect(await commentsOn(db, "NA1_1")).toHaveLength(0);
+});
+
+test("keeps one reaction per person and emoji, and removes only your own", async () => {
+  const [ann, bo] = [{ id: "1", name: "Ann" }, { id: "9", name: "Bo" }];
+  await addReaction(db, ann, "NA1_1", "🔥");
+  await addReaction(db, ann, "NA1_1", "🔥");
+  await addReaction(db, ann, "NA1_1", "💀");
+  await addReaction(db, bo, "NA1_1", "🔥");
+  await addReaction(db, bo, "NA1_2", "🔥");
+  const list = async () => (await reactionsOn(db, "NA1_1")).map((r) => `${r.name} ${r.emoji}`).sort();
+  expect(await list()).toEqual(["Ann 💀", "Ann 🔥", "Bo 🔥"]);
+  await removeReaction(db, "1", "NA1_1", "🔥");
+  await removeReaction(db, "1", "NA1_1", "🔥");
+  expect(await list()).toEqual(["Ann 💀", "Bo 🔥"]);
+  await db.delete(members).where(eq(members.id, "9"));
+  expect(await reactionsOn(db, "NA1_2")).toEqual([]);
 });
