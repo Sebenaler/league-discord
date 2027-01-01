@@ -107,7 +107,7 @@ async function activate(guild, app) {
     { name: 'link', description: 'Link your League account and join the leaderboard',
       options: [{ type: 3, name: 'riot_id', description: 'Your Riot ID, like Name#NA1', required: true, max_length: 40 }] },
     { name: 'unlink', description: 'Remove your League account and its stored data', options: [
-      { type: 5, name: 'everything', description: 'Also delete your gold, guesses, shop roles and parties' }] },
+      { type: 5, name: 'everything', description: 'Also delete your gold, guesses, shop roles, parties and website comments' }] },
     { name: 'privacy', description: 'Choose whether the server sees your Solo/Duo results', options: [
       { type: 3, name: 'results', description: 'Hidden games do not earn gold', required: true,
         choices: [{ name: 'Show', value: 'show' }, { name: 'Hide', value: 'hide' }] }] },

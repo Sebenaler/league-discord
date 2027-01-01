@@ -46,6 +46,10 @@ export const getMatch = (env, id) => orNull(riot(env, 'americas', `/lol/match/v5
 export const getLiveGame = (env, puuid) => orNull(riot(env, 'na1',
   `/lol/spectator/v5/active-games/by-summoner/${puuid}`, 'live game'), 400, 404);
 
+// Deletes someone's comments and anything else they made on the website.
+export const forgetOnSite = (env, discordId) => call('Website', new URL(`/api/members/${discordId}`, env.SITE_URL),
+  { method: 'DELETE', headers: { Authorization: `Bearer ${env.STATS_KEY}` } }, 'forget');
+
 export const discord = (env, method, path, body) =>
   call('Discord', `https://discord.com/api/v10${path}`, {
     method,

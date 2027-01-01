@@ -90,8 +90,8 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - `/privacy` hides a member's results. The bot then stops looking up their games and saving
   their rank history, and leaves what it saved earlier out of everything it shows.
 - `/unlink` deletes a member's stored League data, including rank history, stats from their games and
-  loss messages written for them. With `everything: True` it also deletes their gold, guesses, shop roles
-  and parties. Messages already posted stay in Discord. Linking a different account deletes the old one's
+  loss messages written for them. With `everything: True` it also deletes their gold, guesses, shop roles,
+  parties and what they wrote on the website. Messages already posted stay in Discord. Linking a different account deletes the old one's
   games and rank history.
 
 ## Project layout
@@ -173,6 +173,13 @@ printf %s "$KEY" | npx wrangler secret put STATS_KEY --config worker/wrangler.js
 ```
 
 Send it as `Authorization: Bearer <key>`.
+
+Tell the bot where the website is, so `/unlink everything` can delete what someone wrote there. The website
+needs the same key:
+
+```
+printf %s "https://YOUR-SITE" | npx wrangler secret put SITE_URL --config worker/wrangler.jsonc
+```
 
 | Request | Answer |
 |---|---|
