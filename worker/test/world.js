@@ -38,6 +38,10 @@ export function world() {
     w.calls++;
     const u = new URL(url);
     const body = init.body && JSON.parse(init.body);
+    if (u.hostname === 'site.test') {
+      (w.site ??= []).push([init.method, u.pathname, init.headers.Authorization]);
+      return new Response(null, { status: w.siteStatus ?? 204 });
+    }
     if (u.pathname.includes('/accounts/')) return Response.json({ puuid: 'p-new', gameName: 'Faker', tagLine: 'NA1' });
     if (u.pathname.includes('/summoners/')) return Response.json({ profileIconId: w.icon });
     if (u.pathname.includes('/entries/')) {

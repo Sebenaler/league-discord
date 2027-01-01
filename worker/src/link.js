@@ -1,4 +1,4 @@
-import { getAccount, getSoloRank, getSummoner } from './api.js';
+import { forgetOnSite, getAccount, getSoloRank, getSummoner } from './api.js';
 import { formatRank } from './ranks.js';
 import { weekStart } from './reports.js';
 import { button, GREEN, row, TEAL } from './ui.js';
@@ -81,7 +81,14 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     if (everything) await forgetExtras(env, userId);
     if (linked) await postLeaderboard(env).catch((e) => console.error(e.message));
     const extras = everything ? ' Your gold, guesses, shop roles and parties are gone too.' : '';
-    return { content: `Done. Your stored League data and rank role are gone.${extras} Messages already posted in the server stay there.` };
+    const site = everything && env.SITE_URL ? await forgetOnSite(env, userId).then(
+      () => ' So is everything you wrote on the website.',
+      (e) => {
+        console.error(e.message);
+        return ' **What you wrote on the website could not be deleted.** Please run this again in a few minutes.';
+      },
+    ) : '';
+    return { content: `Done. Your stored League data and rank role are gone.${extras}${site} Messages already posted in the server stay there.` };
   }
 
   async function setPrivacy(env, userId, hide) {

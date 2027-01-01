@@ -65,7 +65,8 @@ This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
 Anyone signed in can comment on a game, and can delete only their own comments. Names come from Discord and
 are updated whenever that person comments. If the database cannot be reached, the rest of the page still works.
 
-Comments are separate from the bot, so `/unlink` in Discord does not delete them.
+`/unlink` in Discord leaves comments alone, unless someone chooses `everything: True`. The bot then asks the
+site to delete all they wrote, using the same key the site uses to read stats.
 
 ## Signing in
 

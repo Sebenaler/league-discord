@@ -566,3 +566,22 @@ test('cards: Discord accepts each one, and many are split to fit its limits', ()
   assert.equal(many.flatMap((m) => m.components).length, 30 * cards.length);
   for (const m of many) assert.ok(count(m) - 1 <= 40 && words(m).length <= 4000);
 });
+
+test('unlink everything also deletes what they wrote on the website, and says so if it cannot', async () => {
+  const w = world();
+  Object.assign(w.env, { SITE_URL: 'https://site.test', STATS_KEY: 'k' });
+  await w.unlink('u1', true); // works without a linked account too
+  assert.deepEqual(w.site, [['DELETE', '/api/members/u1', 'Bearer k']]);
+  assert.match(lastReply(w), /So is everything you wrote on the website/);
+  w.siteStatus = 500;
+  await w.unlink('u1', true);
+  assert.match(lastReply(w), /^Done.*could not be deleted.*run this again/);
+  w.site = [];
+  await w.unlink('u1');
+  add(w, 'u1');
+  await w.unlink('u1'); // without everything, comments stay
+  delete w.env.SITE_URL;
+  await w.unlink('u1', true); // the bot works without a website
+  assert.deepEqual(w.site, []);
+  assert.doesNotMatch(lastReply(w), /website/);
+});
