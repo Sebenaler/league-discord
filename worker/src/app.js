@@ -7,6 +7,7 @@ import { createLink } from './link.js';
 import { lossCommand, suggestPlayers } from './losses.js';
 import { createMembers } from './members.js';
 import { lfg, partyButton } from './party.js';
+import { profile } from './profile.js';
 import { weeklyRecap } from './reports.js';
 import { createResults } from './results.js';
 import { createShop } from './shop.js';
@@ -64,7 +65,8 @@ export function createApp(ids, champions) {
     if (i.type === 4) return suggestPlayers(env, i);
     if (i.type !== 2) return null;
     const commands = { lfg, gold, daily, shop: shop.open, lossmessage: lossCommand, champ: () => champ(i),
-      duo: () => duo(env, i, champions) };
+      duo: () => duo(env, i, champions),
+      profile: () => profile(env, i, ids, champions) };
     return Object.hasOwn(commands, i.data.name) ? commands[i.data.name](env, i, ids) : null;
   }
 

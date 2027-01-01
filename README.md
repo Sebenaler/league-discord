@@ -20,6 +20,8 @@ Cloudflare's free plan.
   `{champion}`, `{kda}`, `{deaths}` and `{streak}`. The player must have linked their account.
 - **Duo stats.** `/duo` with a friend shows your games, win rate, LP and best champions on the same
   team, with a verdict. On its own it lists the server's best duos.
+- **Profiles.** `/profile` shows your card, or another member's: rank, LP this week, streak, last 10 games
+  and most played champions. Games count from when the bot started saving them.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
   from ranked games and `/daily`, to spend in `/shop`
   on titles, double gold and roasts.
