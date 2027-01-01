@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { SharedGame } from "@/lib/duos";
 import { ago, formatLength } from "@/lib/format";
 import type { GameLine } from "@/lib/players";
@@ -13,7 +14,7 @@ export function SharedGames({ games, names }: { games: SharedGame[]; names: [str
         <tbody className="divide-y divide-line">
           {games.map((g) => (
             <tr key={g.id}>
-              <th scope="row" className="px-4 py-3 font-semibold"><Result game={g} names={names} /></th>
+              <th scope="row" className="px-4 py-3 font-semibold"><Link href={`/games/${g.id}`} className="hover:underline"><Result game={g} names={names} /></Link></th>
               {g.lines.map((line, i) => <td key={i} className="px-4 py-3"><Line line={line} /></td>)}
               <td className="px-4 py-3">{formatLength(g.seconds)}</td>
               <td className="px-4 py-3 text-sm text-muted">{ago(g.endedAt)}</td>

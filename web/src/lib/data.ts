@@ -2,7 +2,7 @@ import "server-only"; // importing this from a client component fails the build
 import { cacheLife } from "next/cache";
 import { askBot, BotError } from "./bot";
 import type { Duo, DuoProfile } from "./duos";
-import type { Player, PlayerProfile } from "./players";
+import type { GameDetails, Player, PlayerProfile } from "./players";
 import { requireMember } from "./session";
 
 export async function getPlayers(): Promise<Player[]> {
@@ -14,6 +14,12 @@ export async function getPlayers(): Promise<Player[]> {
 export async function getPlayer(id: string): Promise<PlayerProfile | null> {
   await requireMember();
   return isId(id) ? loadPlayer(id) : null;
+}
+
+// Returns null for a match that was not saved, or that only hidden members played in.
+export async function getGame(id: string): Promise<GameDetails | null> {
+  await requireMember();
+  return /^\w{1,30}$/.test(id) ? loadGame(id) : null;
 }
 
 export async function getDuos(): Promise<Duo[]> {
@@ -49,6 +55,12 @@ async function loadPlayer(id: string): Promise<PlayerProfile | null> {
   "use cache";
   cacheLife(FRESH);
   return askBot<PlayerProfile>(`/api/players/${id}`).catch(nullIfMissing);
+}
+
+async function loadGame(id: string): Promise<GameDetails | null> {
+  "use cache";
+  cacheLife(FRESH);
+  return askBot<GameDetails>(`/api/games/${id}`).catch(nullIfMissing);
 }
 
 async function loadDuos(): Promise<Duo[]> {

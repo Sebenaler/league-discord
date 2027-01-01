@@ -99,3 +99,28 @@ test('stats: other paths still answer Discord only', async () => {
   assert.equal((await ask(w, '/', { method: 'POST' })).status, 401);
   assert.match(await (await ask(w, '/')).text(), /running/);
 });
+
+test('stats: a match lists the members who played, by side', async () => {
+  const w = start();
+  player(w, 'u1'); player(w, 'u2'); player(w, 'u3');
+  saveGame(w, 1, 'u1', { team: 200, win: 0, ended_at: 5, champion: 9999 });
+  saveGame(w, 1, 'u2', { ended_at: 5, kills: 8 });
+  saveGame(w, 2, 'u3');
+  const line = { kills: 5, deaths: 1, assists: 9, cs: 182, vision: 20, pentas: 0, lp: 20 };
+  const who = { name: 'Faker#NA1', avatar: null };
+  assert.deepEqual(await read(w, '/api/games/NA1_1'), { id: 'NA1_1', endedAt: 5, seconds: 1805, players: [
+    { ...who, ...line, id: 'u2', side: 'blue', win: true, kills: 8,
+      champion: { name: 'Ahri', image: 'https://ddragon.leagueoflegends.com/cdn/1.1.1/img/champion/Ahri.png' } },
+    { ...who, ...line, id: 'u1', side: 'red', win: false, champion: null },
+  ] });
+});
+
+test('stats: a match leaves out hidden members, and is not found without anyone to show', async () => {
+  const w = start();
+  player(w, 'u1'); player(w, 'u2');
+  saveGame(w, 1, 'u1'); saveGame(w, 1, 'u2');
+  await w.privacy('u1', 'hide');
+  assert.deepEqual((await read(w, '/api/games/NA1_1')).players.map((p) => p.id), ['u2']);
+  await w.privacy('u2', 'hide');
+  for (const id of ['NA1_1', 'NA1_404', '', "'--"]) assert.equal((await ask(w, `/api/games/${id}`)).status, 404, id);
+});
