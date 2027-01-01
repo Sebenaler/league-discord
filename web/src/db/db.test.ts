@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, expect, test } from "vitest";
 import { MAX_COMMENT } from "../lib/comment-text";
-import { commentsOn, removeAnyComment, removeOwnComment, saveComment } from "./comments";
+import { commentsOn, PER_MINUTE, removeAnyComment, removeOwnComment, saveComment } from "./comments";
 import { comments, members } from "./schema";
 import { addReaction, reactionsOn, removeReaction } from "./reactions";
 
@@ -45,6 +45,16 @@ test("lists one game's comments, oldest first, with each author's latest name", 
   await saveComment(db, { id: "3", name: "New Name" }, "NA1_2", "another game");
   const list = await commentsOn(db, "NA1_1");
   expect(list.map((c) => [c.author, c.body])).toEqual([["New Name", "first"], ["Baron Snacks", "second"]]);
+});
+
+test("limits how many comments someone can write in a minute", async () => {
+  const [ann, bo] = [{ id: "1", name: "Ann" }, { id: "2", name: "Bo" }];
+  for (let n = 0; n < PER_MINUTE; n++) expect(await saveComment(db, ann, `NA1_${n}`, "hi")).toBe(true);
+  expect(await saveComment(db, ann, "NA1_9", "hi")).toBe(false);
+  expect(await commentsOn(db, "NA1_9")).toHaveLength(0);
+  expect(await saveComment(db, bo, "NA1_9", "hi")).toBe(true);
+  await db.update(comments).set({ createdAt: new Date(Date.now() - 61_000) });
+  expect(await saveComment(db, ann, "NA1_9", "hi")).toBe(true);
 });
 
 test("deletes a comment only for its author, or for staff", async () => {

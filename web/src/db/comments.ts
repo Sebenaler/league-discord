@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, gt, sql } from "drizzle-orm";
 import { saveMember, type Db } from "./members";
 import { comments, members } from "./schema";
 
@@ -10,9 +10,16 @@ export const commentsOn = (db: Db, matchId: string) => db
   .where(eq(comments.matchId, matchId))
   .orderBy(asc(comments.createdAt), asc(comments.id));
 
+export const PER_MINUTE = 5;
+
+// Returns false, and saves nothing, if they have already written a lot in the last minute.
 export async function saveComment(db: Db, author: { id: string; name: string }, matchId: string, body: string) {
+  const [{ recent }] = await db.select({ recent: count() }).from(comments)
+    .where(and(eq(comments.authorId, author.id), gt(comments.createdAt, sql`now() - interval '1 minute'`)));
+  if (recent >= PER_MINUTE) return false;
   await saveMember(db, author);
   await db.insert(comments).values({ matchId, authorId: author.id, body });
+  return true;
 }
 
 // Does nothing unless the comment is theirs. Returns whether it was.

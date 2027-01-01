@@ -16,6 +16,14 @@ const ask = async (w, id) => {
   return [res.status, (await res.json()).staff];
 };
 
+test('staff: says whether someone is still in the server', async () => {
+  const w = start();
+  const member = async (id) => (await (await app.fetch(new Request(`https://x/api/staff/${id}`, { headers: { Authorization: 'Bearer k' } }), w.env)).json()).member;
+  for (const id of ['boss', 'm', 'v']) assert.equal(await member(id), true, id);
+  delete w.roles.v; // kicked, banned or left
+  assert.equal(await member('v'), false);
+});
+
 test('staff: the owner, administrators and anyone who can manage messages', async () => {
   const w = start();
   for (const id of ['boss', 'm', 'a']) assert.deepEqual(await ask(w, id), [200, true], id);

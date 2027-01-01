@@ -137,6 +137,18 @@ You need Node 22.19 or newer, a free Cloudflare account and a Riot API key.
    `npx wrangler secret put DISCORD_TOKEN` and `npx wrangler secret put RIOT_API_KEY`.
 10. Run `npm run activate -- https://YOUR-WORKER-URL`.
 
+**Limit the bot's permissions**
+
+Setup needs more power than the running bot. When it is done, go to Server Settings > Roles:
+
+1. Turn off everything on the bot's role except View Channels, Send Messages, Embed Links, Use External Emojis and
+   Manage Roles.
+2. Drag every role with moderator or administrator permissions above the bot's role. The bot can give out any role
+   below its own, so otherwise a stolen token could still make someone an administrator. Keep the bot's role above the
+   rank and shop title roles.
+
+Turn the permissions back on before running setup again.
+
 Setup never deletes anything. It does change three server-wide settings: members cannot ping
 @everyone, verification is at least Medium, and notifications default to mentions only. It is set up
 for NA; other regions need the two hosts in [`api.js`](worker/src/api.js) changed.
@@ -190,7 +202,7 @@ printf %s "https://YOUR-SITE" | npx wrangler secret put SITE_URL --config worker
 | `GET /api/live` | Games being played right now, with everyone's champion. Names only members, except in Ranked 5s |
 | `GET /api/duos` | Every pair of members who have shared a game: games and wins as teammates and as opponents |
 | `GET /api/duos/<Discord ID>/<Discord ID>` | One pair, with their 5 best champion pairs and last 20 shared games. Opponent wins are the first member's |
-| `GET /api/staff/<Discord ID>` | Whether someone can manage messages in the server right now |
+| `GET /api/staff/<Discord ID>` | Whether someone is in the server, and can manage messages there, right now |
 
 Members who use `/privacy` have `hidden: true` and no games, history or duos. Their rank still shows, as it does
 on the leaderboard.
