@@ -31,6 +31,8 @@ export type GameLine = {
   lp: number | null; // null if unknown
 };
 export type Game = Match & GameLine;
+// A match with the members who played in it. The bot does not save anyone else's stats.
+export type GameDetails = Match & { players: (Pick<Player, "id" | "name" | "avatar"> & GameLine & { side: "blue" | "red" })[] };
 
 // games are newest first and history is oldest first. Both are empty if hidden is true.
 export type PlayerProfile = Player & { hidden: boolean; games: Game[]; history: Day[] };

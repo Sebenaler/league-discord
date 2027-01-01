@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ago, formatLength } from "@/lib/format";
 import type { Game } from "@/lib/players";
 import { ChampionName } from "./champion";
@@ -15,7 +16,7 @@ export function GameList({ games }: { games: Game[] }) {
         <tbody className="divide-y divide-line">
           {games.map((g) => (
             <tr key={g.id}>
-              <th scope="row" className="px-4 py-3 font-semibold"><ChampionName champion={g.champion} /></th>
+              <th scope="row" className="px-4 py-3 font-semibold"><Link href={`/games/${g.id}`} className="hover:text-gold"><ChampionName champion={g.champion} /></Link></th>
               <td className={`px-4 py-3 ${g.win ? "text-win" : "text-loss"}`}>{g.win ? "Win" : "Loss"}</td>
               <td className="px-4 py-3">
                 {g.kills} / {g.deaths} / {g.assists}

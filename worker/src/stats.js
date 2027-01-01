@@ -1,6 +1,7 @@
 // A read-only API for the website. Only the website's server has the key, so browsers never call this.
 //   GET /api/players        everyone on the leaderboard, in no particular order
 //   GET /api/players/<id>   one of them by Discord ID, with recent games and rank history
+//   GET /api/games/<id>     one match by Riot's match ID, with the members who played in it
 //   GET /api/duos           every pair who have shared a game, as teammates or opponents
 //   GET /api/duos/<a>/<b>   one pair, with their best champions together and recent shared games
 import { APEX, TIERS } from './ranks.js';
@@ -70,6 +71,14 @@ export function createStats(ids, champions) {
     };
   }
 
+  // Null if nobody in it may be shown, which looks the same as a match that was never saved.
+  async function oneGame(env, id) {
+    const { results } = await env.DB.prepare(`SELECT g.*, m.riot_id, m.avatar FROM shown_games g
+      JOIN members m ON m.discord_id = g.discord_id WHERE g.match_id = ? ORDER BY g.team, g.discord_id`).bind(id).all();
+    return results.length ? { ...match(results[0]),
+      players: results.map((g) => ({ ...person(g), side: g.team === 100 ? 'blue' : 'red', ...line(g) })) } : null;
+  }
+
   async function allDuos(env) {
     const [members, pairs] = (await env.DB.batch([
       env.DB.prepare('SELECT * FROM members'),
@@ -120,8 +129,9 @@ export function createStats(ids, champions) {
       }
       if (pathname === '/api/duos') return reply(200, await allDuos(env));
       const id = /^\/api\/players\/(\w+)$/.exec(pathname)?.[1];
+      const gameId = /^\/api\/games\/(\w+)$/.exec(pathname)?.[1];
       const [, a, b] = /^\/api\/duos\/(\w+)\/(\w+)$/.exec(pathname) ?? [];
-      const found = id ? await onePlayer(env, id) : a && await oneDuo(env, a, b);
+      const found = id ? await onePlayer(env, id) : gameId ? await oneGame(env, gameId) : a && await oneDuo(env, a, b);
       return found ? reply(200, found) : reply(404, { error: 'Not found' });
     } catch (e) {
       console.error(e);
