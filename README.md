@@ -21,6 +21,8 @@ Cloudflare's free plan.
 - **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
   from ranked games and `/daily`, to spend in `/shop`
   on titles, double gold and roasts.
+- **Guess the Champion.** `/guess` is a daily puzzle with one mystery champion for everyone, six guesses
+  and a clue after each. Solving it sooner pays more gold.
 - **Server as code.** Channels, roles, permissions, AutoMod and onboarding are built from
   [`server.config.js`](server.config.js).
 
@@ -74,7 +76,7 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 - `/privacy` hides a member's results. The bot then stops looking up their games at all, and
   leaves the stats it saved earlier out of everything it shows.
 - `/unlink` deletes a member's stored League data, including stats from their games and loss messages
-  written for them. With `everything: True` it also deletes their gold, shop roles and parties.
+  written for them. With `everything: True` it also deletes their gold, guesses, shop roles and parties.
   Messages already posted stay in Discord. Linking a different account deletes the old one's games.
 
 ## Project layout

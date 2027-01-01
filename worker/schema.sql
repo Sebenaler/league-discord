@@ -78,3 +78,10 @@ CREATE TABLE IF NOT EXISTS boosts (discord_id TEXT PRIMARY KEY, games INTEGER NO
 CREATE TABLE IF NOT EXISTS loss_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, riot_id TEXT NOT NULL COLLATE NOCASE, message TEXT NOT NULL
 );
+-- The mystery champion for each UTC day, by Riot's numeric key. Kept for a month so none repeats.
+CREATE TABLE IF NOT EXISTS puzzles (day TEXT PRIMARY KEY, champion INTEGER NOT NULL);
+-- Guesses at recent puzzles, in the order they were made.
+CREATE TABLE IF NOT EXISTS guesses (
+  day TEXT NOT NULL, discord_id TEXT NOT NULL, champion INTEGER NOT NULL,
+  PRIMARY KEY (day, discord_id, champion)
+);

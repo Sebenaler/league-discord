@@ -42,10 +42,11 @@ export function createMembers(ids) {
 
   // Deletes what is left: gold, shop roles and parties. The roles go first, because
   // a new wallet starts with gold and could otherwise be used to buy them all.
+  // Guesses go together with the wallet, so replaying today's puzzle never adds to old gold.
   async function forgetExtras(env, discordId) {
     await removeRoles(env, discordId, shopRoleIds);
     await env.DB.batch([
-      ...['wallets', 'titles', 'boosts'].map((table) => env.DB
+      ...['wallets', 'titles', 'boosts', 'guesses'].map((table) => env.DB
         .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
       env.DB.prepare('DELETE FROM parties WHERE host = ?').bind(discordId),
       env.DB.prepare(`UPDATE parties SET players = (SELECT json_group_array(value) FROM json_each(players) WHERE value != ?1)

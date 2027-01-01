@@ -83,7 +83,8 @@ async function prepare(guild, app) {
   const [ddragon] = await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();
   const champs = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ddragon}/data/en_US/champion.json`)).json();
   await writeFile(new URL('../worker/src/champions.json', import.meta.url), `${JSON.stringify(
-    Object.values(champs.data).map(({ key, id, name, title, tags }) => ({ key: Number(key), id, name, title, tags })))}\n`);
+    Object.values(champs.data).map(({ key, id, name, title, tags, partype, stats }) =>
+      ({ key: Number(key), id, name, title, tags, resource: partype, range: stats.attackrange })))}\n`);
   await writeFile(new URL('../worker/src/ids.json', import.meta.url), `${JSON.stringify({
     guildId: guild.id, appId: app.id, publicKey,
     leaderboardChannelId: channel.id, leaderboardMessageId: message.id, ddragon, rankRoles, shop, crests,
@@ -116,6 +117,8 @@ async function activate(guild, app) {
       { type: 3, name: 'note', description: 'For example: Gold+, need a support', max_length: 200 }] },
     { name: 'gold', description: 'Your gold and the richest members' },
     { name: 'daily', description: 'Claim your free daily gold' },
+    { name: 'guess', description: "Guess today's mystery champion for gold", options: [
+      { type: 3, name: 'champion', description: 'Leave empty to see your clues so far', max_length: 40, autocomplete: true }] },
     { name: 'shop', description: 'Spend gold on titles, double gold and roasts' },
     { name: 'lossmessage', description: 'Custom messages for when a player loses a ranked game',
       defaultMemberPermissions: PermissionFlagsBits.ManageMessages, options: [
