@@ -17,8 +17,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geist.variable} h-full antialiased`}>
       <body className="mx-auto flex min-h-full max-w-4xl flex-col px-4">
-        <header className="flex items-center justify-between py-6">
-          <Link href="/" className="font-semibold text-gold">League Companion</Link>
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-6">
+          <nav className="flex items-baseline gap-6">
+            <Link href="/" className="font-semibold text-gold">League Companion</Link>
+            <Link href="/duos" className="text-sm hover:text-gold">Duos</Link>
+          </nav>
           <Suspense>
             <MemberMenu />
           </Suspense>

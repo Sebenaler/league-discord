@@ -1,6 +1,7 @@
 import "server-only"; // importing this from a client component fails the build
 import { cacheLife } from "next/cache";
 import { askBot, BotError } from "./bot";
+import type { Duo, DuoProfile } from "./duos";
 import type { Player, PlayerProfile } from "./players";
 import { requireMember } from "./session";
 
@@ -12,8 +13,22 @@ export async function getPlayers(): Promise<Player[]> {
 // Returns null if nobody with this Discord ID has linked an account.
 export async function getPlayer(id: string): Promise<PlayerProfile | null> {
   await requireMember();
-  return /^\d{1,20}$/.test(id) ? loadPlayer(id) : null;
+  return isId(id) ? loadPlayer(id) : null;
 }
+
+export async function getDuos(): Promise<Duo[]> {
+  await requireMember();
+  return loadDuos();
+}
+
+// Returns null unless both are different members who have linked an account.
+export async function getDuo(a: string, b: string): Promise<DuoProfile | null> {
+  await requireMember();
+  return isId(a) && isId(b) ? loadDuo(a, b) : null;
+}
+
+// IDs come from the address bar, so check them before asking the bot.
+const isId = (id: string) => /^\d{1,20}$/.test(id);
 
 // Everyone sees the same stats, so one answer is shared. The functions below are not exported,
 // because they do not check who is asking.
@@ -33,10 +48,23 @@ async function loadPlayers(): Promise<Player[]> {
 async function loadPlayer(id: string): Promise<PlayerProfile | null> {
   "use cache";
   cacheLife(FRESH);
-  try {
-    return await askBot<PlayerProfile>(`/api/players/${id}`);
-  } catch (e) {
-    if (e instanceof BotError && e.status === 404) return null;
-    throw e;
-  }
+  return askBot<PlayerProfile>(`/api/players/${id}`).catch(nullIfMissing);
+}
+
+async function loadDuos(): Promise<Duo[]> {
+  "use cache";
+  cacheLife(FRESH);
+  const { duos } = await askBot<{ duos: Duo[] }>("/api/duos");
+  return duos;
+}
+
+async function loadDuo(a: string, b: string): Promise<DuoProfile | null> {
+  "use cache";
+  cacheLife(FRESH);
+  return askBot<DuoProfile>(`/api/duos/${a}/${b}`).catch(nullIfMissing);
+}
+
+function nullIfMissing(e: unknown) {
+  if (e instanceof BotError && e.status === 404) return null;
+  throw e;
 }
