@@ -266,7 +266,7 @@ test('results: the busiest run stays under 50 calls', async () => {
   }
   w.calls = 0;
   await report(w);
-  assert.equal(w.results.length, 6);
+  assert.equal(w.results.length, 7); // 6 Solo/Duo and 1 Ranked 5s
   assert.equal(w.staff.length, 1);
   assert.equal(w.db.prepare('SELECT count(*) n FROM games_5s').get().n, 1);
   assert.ok(w.calls <= 50, `used ${w.calls} calls`);

@@ -20,7 +20,7 @@ const finish = (w, id, who, extra = {}, ago = 0) => {
 const saved = (w) => w.db.prepare('SELECT match_id, discord_id FROM games_5s ORDER BY 1, 2').all().map((g) => `${g.match_id} ${g.discord_id}`);
 const due = (w) => w.db.prepare('SELECT count(*) n FROM fives WHERE due_since IS NOT NULL').get().n;
 
-test('fives: a new game is saved for every member in it, and changes nothing else', async () => {
+test('fives: a new game is saved and posted for every member in it, and changes nothing else', async () => {
   const w = await start('u1', 'u2', 'u3');
   const before = ['wallets', 'streaks', 'games', 'due'].map((t) => w.db.prepare(`SELECT * FROM ${t}`).all());
   await round(w);
@@ -31,7 +31,15 @@ test('fives: a new game is saved for every member in it, and changes nothing els
   const g = w.db.prepare("SELECT * FROM games_5s WHERE discord_id = 'u1'").get();
   assert.deepEqual([g.kills, g.cs, g.team, g.win, g.seconds, g.champion, g.lp], [12, 182, 200, 1, 1805, 103, null]);
   assert.deepEqual(['wallets', 'streaks', 'games', 'due'].map((t) => w.db.prepare(`SELECT * FROM ${t}`).all()), before);
-  assert.equal(w.results.length + w.chat.length, 0); // nothing posted
+  assert.equal(w.chat.length, 0);
+  await runs(2, () => round(w));
+  assert.equal(w.results.length, 1); // one card for everyone, posted once
+  const [card] = w.results[0].embeds;
+  assert.match(card.title, /VICTORY/);
+  assert.match(card.description, /<@u1> as \*\*Ahri\*\*\n\*\*12\/1\/9\*\* · 182 CS\n\n<@u2>/);
+  assert.doesNotMatch(card.description, /LP|gold|Now|stranger/);
+  assert.equal(card.footer.text, 'Ranked 5s · 30:05');
+  assert.deepEqual(w.results[0].allowed_mentions, { parse: [] });
 });
 
 test('fives: several games, one found late and a remake', async () => {
@@ -47,6 +55,7 @@ test('fives: several games, one found late and a remake', async () => {
   finish(w, 4, ['u1']);
   await runs(3, () => round(w));
   assert.deepEqual(saved(w), ['NA1_1 u1', 'NA1_3 u1', 'NA1_4 u1']);
+  assert.equal(w.results.length, 3); // not the remake
   assert.equal(due(w), 0);
 });
 
@@ -93,6 +102,8 @@ test('fives: hiding while the game is being looked up still keeps it out', async
   };
   await report(w);
   assert.deepEqual(saved(w), ['NA1_1 u1']);
+  assert.equal(w.results.length, 1);
+  assert.doesNotMatch(JSON.stringify(w.results), /u2/);
 });
 
 test('fives: unlinking deletes them', async () => {

@@ -49,7 +49,7 @@ export function createApp(ids, champions) {
       return health.watch(env, 'results', async (note) => {
         await health.checkChannels(env, note);
         await announce(env, await results.report(env, note));
-        await saveFives(env, note);
+        await saveFives(env, note, ids, results.resultMessage);
       });
     }
     return health.watch(env, 'refresh', async (note) => announce(env, await members.refresh(env, note)));

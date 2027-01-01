@@ -26,7 +26,7 @@ export function createResults(ids, champions, { refreshMember }) {
 
   const name = (id, title) => `${mention(id)}${title ? ` (*${title}*)` : ''}`;
 
-  function resultMessage(rows, info) {
+  function resultMessage(rows, info, queue = 'Ranked Solo/Duo') {
     const wins = rows.filter((r) => r.stats.win).length;
     const split = wins > 0 && wins < rows.length;
     const title = split ? '⚔️ Friends on opposite teams' : wins ? '🟢 VICTORY' : '🔴 DEFEAT';
@@ -43,7 +43,7 @@ export function createResults(ids, champions, { refreshMember }) {
     const time = `${Math.floor(info.gameDuration / 60)}:${String(info.gameDuration % 60).padStart(2, '0')}`;
     return { allowed_mentions: { parse: [] }, embeds: [{
       title, color: split ? GOLD : wins ? GREEN : RED, thumbnail: icon(rows[0].stats.championId),
-      description: lines.join('\n\n'), footer: { text: `Ranked Solo/Duo · ${time}` },
+      description: lines.join('\n\n'), footer: { text: `${queue} · ${time}` },
       timestamp: new Date(info.gameEndTimestamp ?? Date.now()).toISOString(),
     }] };
   }
@@ -201,5 +201,5 @@ export function createResults(ids, champions, { refreshMember }) {
     return alerts;
   }
 
-  return { report };
+  return { report, resultMessage };
 }

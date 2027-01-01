@@ -188,7 +188,7 @@ test('records: the busiest run stays under 50 calls with a record, a streak and 
   }
   w.calls = 0;
   await report(w);
-  assert.equal(w.results.length, 6);
+  assert.equal(w.results.length, 7); // 6 Solo/Duo and 1 Ranked 5s
   for (const card of [/New server record/g, /losses in a row/g, /### 💀/g]) assert.equal(chat(w).match(card).length, 12);
   assert.ok(w.calls < 50, `used ${w.calls} calls`);
   console.log(`calls in the busiest run with records: ${w.calls}`);
