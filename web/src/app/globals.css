@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* Each color becomes Tailwind classes, such as bg-panel and text-gold. */
+@theme {
+  --color-background: #0b1018;
+  --color-panel: #121a26;
+  --color-line: #263245;
+  --color-foreground: #eef1f6;
+  --color-muted: #9aa7ba;
+  --color-gold: #c8aa6e;
+  --color-win: #4cc9a0;
+  --color-loss: #f0808a;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
