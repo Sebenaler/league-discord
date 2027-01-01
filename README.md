@@ -139,9 +139,15 @@ You need Node 22.19 or newer, a free Cloudflare account and a Riot API key.
 
 **Limit the bot's permissions**
 
-Setup needs more power than the running bot. When it is done, go to Server Settings > Roles > the bot's role and turn
-off everything except View Channels, Send Messages, Embed Links, Use External Emojis and Manage Roles. Then a stolen
-token cannot ban people or delete channels. Turn them back on before running setup again.
+Setup needs more power than the running bot. When it is done, go to Server Settings > Roles:
+
+1. Turn off everything on the bot's role except View Channels, Send Messages, Embed Links, Use External Emojis and
+   Manage Roles.
+2. Drag every role with moderator or administrator permissions above the bot's role. The bot can give out any role
+   below its own, so otherwise a stolen token could still make someone an administrator. Keep the bot's role above the
+   rank and shop title roles.
+
+Turn the permissions back on before running setup again.
 
 Setup never deletes anything. It does change three server-wide settings: members cannot ping
 @everyone, verification is at least Medium, and notifications default to mentions only. It is set up
