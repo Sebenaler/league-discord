@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import { getComments } from "@/lib/comments";
 import { CommentThread } from "./comment-thread";
+import { SectionTitle } from "./page-title";
 
 // Loads on its own, so a slow database does not hold up the rest of the page.
 export function Comments({ gameId }: { gameId: string }) {
   return (
-    <section>
-      <h2 className="mt-10 mb-4 text-xl font-bold">Comments</h2>
+    <section className="mt-12 max-w-3xl">
+      <SectionTitle>Comments</SectionTitle>
       <Suspense fallback={<p className="text-muted">Loading comments…</p>}>
         <Loaded gameId={gameId} />
       </Suspense>

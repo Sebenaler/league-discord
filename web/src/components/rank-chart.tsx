@@ -30,8 +30,8 @@ export function RankChart({ days }: { days: Day[] }) {
   }
 
   return (
-    <div className="rounded-lg border border-line bg-panel p-4">
-      <div className="relative ml-20 h-56">
+    <div className="rounded-2xl glass p-5">
+      <div className="relative ml-20 h-64">
         {ticks.map(({ y, label }) => (
           <div key={label} className="absolute inset-x-0 border-t border-line" style={{ top: percent(y) }}>
             <span className="absolute right-full mr-3 -translate-y-1/2 text-xs whitespace-nowrap text-muted">{label}</span>
@@ -41,7 +41,7 @@ export function RankChart({ days }: { days: Day[] }) {
         <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden className="absolute inset-0 size-full overflow-visible">
           {lines.map((line) => (
             <polyline key={line[0].day.day} points={line.map((p) => `${p.x},${p.y}`).join(" ")} fill="none"
-              className="stroke-gold" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              className="stroke-(--tier)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
         {/* A day with a gap on both sides has no line, so it gets a dot. */}
@@ -52,12 +52,12 @@ export function RankChart({ days }: { days: Day[] }) {
             <div className="absolute inset-y-0 border-l border-muted" style={{ left: percent(shown.x) }} />
             <Dot x={shown.x} y={shown.y} />
             <div
-              className="pointer-events-none absolute -top-2 z-10 rounded-md border border-line bg-background px-3 py-2 text-sm whitespace-nowrap"
+              className="pointer-events-none absolute -top-2 z-10 rounded-xl bg-foreground text-background px-3 py-2 text-sm whitespace-nowrap"
               // Slides from left-aligned to right-aligned, so it never leaves the chart.
               style={{ left: percent(shown.x), transform: `translateX(${percent(-shown.x)})` }}
             >
               <strong>{rankText(shown.day)}</strong>
-              <div className="text-muted">{formatDay(shown.day.day)} · {shown.day.wins}W {shown.day.losses}L</div>
+              <div>{formatDay(shown.day.day)} · {shown.day.wins}W {shown.day.losses}L</div>
             </div>
           </>
         )}
@@ -102,5 +102,5 @@ export function RankChart({ days }: { days: Day[] }) {
 }
 
 function Dot({ x, y }: { x: number; y: number }) {
-  return <span className="absolute size-2.5 -translate-1/2 rounded-full bg-gold ring-2 ring-panel" style={{ left: percent(x), top: percent(y) }} />;
+  return <span className="absolute size-2.5 -translate-1/2 rounded-full bg-(--tier) ring-2 ring-background" style={{ left: percent(x), top: percent(y) }} />;
 }

@@ -1,13 +1,16 @@
 import { Suspense } from "react";
 import { Leaderboard } from "@/components/leaderboard";
+import { LiveStrip } from "@/components/live-strip";
+import { Empty, PageTitle } from "@/components/page-title";
 import { getPlayers } from "@/lib/data";
+import { requireMember } from "@/lib/session";
 
 export default function HomePage() {
   return (
     <>
-      <h1 className="text-3xl font-bold">Leaderboard</h1>
-      <p className="mt-2 mb-6 text-muted">Ranked Solo/Duo, updated every few minutes.</p>
-      <Suspense fallback={<p className="text-muted">Loading players…</p>}>
+      <PageTitle note="Everyone's Solo/Duo rank on one scale. The blue or red trail shows how far someone has climbed or fallen this week.">The ladder</PageTitle>
+      <Suspense><LiveStrip /></Suspense>
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl glass"><span className="sr-only">Loading players…</span></div>}>
         <Players />
       </Suspense>
     </>
@@ -16,7 +19,7 @@ export default function HomePage() {
 
 // Separate from the page, so the heading can show while the session is checked.
 async function Players() {
-  const players = await getPlayers();
-  if (!players.length) return <p>Nobody has linked an account yet. Type <code>/link</code> in Discord to be the first.</p>;
-  return <Leaderboard players={players} />;
+  const [players, me] = await Promise.all([getPlayers(), requireMember()]);
+  if (!players.length) return <Empty>Nobody has linked an account yet. Type <code>/link</code> in Discord to be the first.</Empty>;
+  return <Leaderboard players={players} me={me.id} />;
 }

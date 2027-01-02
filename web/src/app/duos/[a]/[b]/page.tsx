@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { ChampionName } from "@/components/champion";
+import { Empty, SectionTitle } from "@/components/page-title";
 import { SharedGames } from "@/components/shared-games";
 import { getDuo } from "@/lib/data";
 import { percentWon, type DuoProfile } from "@/lib/duos";
@@ -24,9 +25,9 @@ async function Profile({ a, b }: { a: string; b: string }) {
   if (!duo) notFound();
   return (
     <>
-      <h1 className="flex flex-wrap items-center gap-x-4 gap-y-3 text-3xl font-bold">
+      <h1 className="wide flex flex-wrap items-center gap-x-5 gap-y-3 text-3xl sm:text-5xl">
         <PlayerLink player={duo.players[0]} />
-        <span className="font-normal text-muted">and</span>
+        <span className="text-xl font-normal text-muted">and</span>
         <PlayerLink player={duo.players[1]} />
       </h1>
       <Details duo={duo} />
@@ -36,7 +37,7 @@ async function Profile({ a, b }: { a: string; b: string }) {
 
 function PlayerLink({ player }: { player: DuoProfile["players"][number] }) {
   return (
-    <Link href={`/players/${player.id}`} className="flex items-center gap-3 hover:text-gold">
+    <Link href={`/players/${player.id}`} className="flex items-center gap-3 underline decoration-transparent decoration-4 underline-offset-8 transition-colors hover:decoration-bill">
       <Avatar name={player.name} url={player.avatar} />
       {shortName(player)}
     </Link>
@@ -47,8 +48,8 @@ function Details({ duo }: { duo: DuoProfile }) {
   const { players, together, against, best, games } = duo;
   const names: [string, string] = [shortName(players[0]), shortName(players[1])];
   const hiding = names.filter((_, i) => players[i].hidden);
-  if (hiding.length) return <p className="mt-10">{hiding.join(" and ")} {hiding.length > 1 ? "hide" : "hides"} their results, so there is nothing to show here.</p>;
-  if (!games.length) return <p className="mt-10 text-muted">No saved Solo/Duo games with both of them yet.</p>;
+  if (hiding.length) return <div className="mt-8"><Empty>{hiding.join(" and ")} {hiding.length > 1 ? "hide" : "hides"} their results, so there is nothing to show here.</Empty></div>;
+  if (!games.length) return <div className="mt-8"><Empty>No saved Solo/Duo games with both of them yet.</Empty></div>;
   return (
     <>
       <dl className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -58,11 +59,11 @@ function Details({ duo }: { duo: DuoProfile }) {
           note={against.games ? `${names[0]} – ${names[1]}` : "No games yet"} />
       </dl>
       {best.length > 0 && (
-        <>
-          <h2 className="mt-10 mb-4 text-xl font-bold">Best champions together</h2>
-          <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
+        <section className="mt-12">
+          <SectionTitle>Best champions together</SectionTitle>
+          <ul className="grid gap-2 md:grid-cols-2">
             {best.map(({ champions, games, wins }, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-panel px-4 py-3">
                 <ChampionName champion={champions[0]} />
                 <span className="text-muted">with</span>
                 <ChampionName champion={champions[1]} />
@@ -71,20 +72,22 @@ function Details({ duo }: { duo: DuoProfile }) {
             ))}
           </ul>
           <p className="mt-2 text-sm text-muted">{names[0]}&apos;s champion is first.</p>
-        </>
+        </section>
       )}
-      <h2 className="mt-10 mb-4 text-xl font-bold">Recent games</h2>
-      <SharedGames games={games} names={names} />
+      <section className="mt-12">
+        <SectionTitle>Recent games</SectionTitle>
+        <SharedGames games={games} names={names} />
+      </section>
     </>
   );
 }
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="rounded-lg border border-line bg-panel p-4">
+    <div className="rounded-2xl glass p-6">
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-1 text-2xl font-bold">{value}</dd>
-      <dd className="mt-1 text-sm text-muted">{note}</dd>
+      <dd className="wide mt-2 text-4xl">{value}</dd>
+      <dd className="mt-2 text-sm text-muted">{note}</dd>
     </div>
   );
 }

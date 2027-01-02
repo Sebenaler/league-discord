@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { LiveGameCard } from "@/components/live-game-card";
+import { Empty, PageTitle } from "@/components/page-title";
 import { getLiveGames } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Live games" };
@@ -9,8 +10,7 @@ export const metadata: Metadata = { title: "Live games" };
 export default function LivePage() {
   return (
     <>
-      <h1 className="text-3xl font-bold">Live games</h1>
-      <p className="mt-2 mb-10 text-muted">Who is playing right now. This page updates itself every minute.</p>
+      <PageTitle note="Who is playing right now. This page updates itself every minute.">Live games</PageTitle>
       <Suspense fallback={<p className="text-muted">Looking for games…</p>}>
         <Games />
       </Suspense>
@@ -24,7 +24,7 @@ async function Games() {
   return (
     <>
       {games.length > 0 && <ul className="space-y-6">{games.map((g) => <LiveGameCard key={g.id} game={g} />)}</ul>}
-      {games.length === 0 && complete && <p className="text-muted">Nobody is in a game right now.</p>}
+      {games.length === 0 && complete && <Empty>Nobody is in a game right now.</Empty>}
       {!complete && (
         <p className={`text-muted ${games.length ? "mt-6 text-sm" : ""}`}>
           Riot did not answer for everyone, so {games.length ? "some games may be missing" : "live games are unavailable right now"}.

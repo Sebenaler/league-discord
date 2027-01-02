@@ -5,7 +5,7 @@ import { ReactionBar } from "./reaction-bar";
 // The fixed height stops the page from jumping when they load. If they cannot be loaded, it stays empty.
 export function Reactions({ gameId }: { gameId: string }) {
   return (
-    <div className="mt-4 min-h-10">
+    <div className="mt-5 min-h-11">
       <Suspense>
         <Loaded gameId={gameId} />
       </Suspense>

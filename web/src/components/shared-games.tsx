@@ -2,27 +2,23 @@ import Link from "next/link";
 import type { SharedGame } from "@/lib/duos";
 import { ago, formatLength } from "@/lib/format";
 import type { GameLine } from "@/lib/players";
-import { ChampionName } from "./champion";
+import { championName, ChampionIcon } from "./champion";
 
 export function SharedGames({ games, names }: { games: SharedGame[]; names: [string, string] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-panel">
-      <table className="w-full text-left whitespace-nowrap">
-        <thead className="border-b border-line text-sm text-muted">
-          <tr>{["Result", ...names, "Length", "Played"].map((name, i) => <th key={i} scope="col" className="px-4 py-3 font-medium">{name}</th>)}</tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {games.map((g) => (
-            <tr key={g.id}>
-              <th scope="row" className="px-4 py-3 font-semibold"><Link href={`/games/${g.id}`} className="hover:underline"><Result game={g} names={names} /></Link></th>
-              {g.lines.map((line, i) => <td key={i} className="px-4 py-3"><Line line={line} /></td>)}
-              <td className="px-4 py-3">{formatLength(g.seconds)}</td>
-              <td className="px-4 py-3 text-sm text-muted">{ago(g.endedAt)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="space-y-2">
+      {games.map((g) => (
+        <li key={g.id}>
+          <Link href={`/games/${g.id}`} className="grid gap-x-6 gap-y-3 rounded-xl bg-panel px-4 py-3 transition-colors hover:bg-sunken sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+            <span>
+              <strong className="block"><Result game={g} names={names} /></strong>
+              <span className="text-sm text-muted">{ago(g.endedAt)} · {formatLength(g.seconds)}</span>
+            </span>
+            {g.lines.map((line, i) => <Line key={i} line={line} name={names[i]} />)}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -32,11 +28,14 @@ function Result({ game, names }: { game: SharedGame; names: [string, string] }) 
   return <span className={won ? "text-win" : "text-loss"}>{won ? "Won" : "Lost"} together</span>;
 }
 
-function Line({ line }: { line: GameLine }) {
+function Line({ line, name }: { line: GameLine; name: string }) {
   return (
-    <span className="flex items-center gap-4">
-      <ChampionName champion={line.champion} />
-      <span className="text-sm text-muted">{line.kills} / {line.deaths} / {line.assists}</span>
+    <span className="flex min-w-0 items-center gap-3">
+      <ChampionIcon champion={line.champion} />
+      <span className="min-w-0 text-sm">
+        <span className="block truncate"><strong>{name}</strong> <span className="text-muted">as {championName(line.champion)}</span></span>
+        <span className="text-muted tabular-nums">{line.kills} / {line.deaths} / {line.assists}</span>
+      </span>
     </span>
   );
 }

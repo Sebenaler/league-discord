@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { linkClass, PageTitle } from "@/components/page-title";
 
 export default function GameNotFound() {
   return (
     <>
-      <h1 className="text-3xl font-bold">No such game</h1>
-      <p className="mt-2 mb-6 text-muted">It may not have been saved, or the members who played in it hide their results.</p>
-      <Link href="/" className="text-gold hover:underline">Back to the leaderboard</Link>
+      <PageTitle note={<>It may not have been saved, or the members who played in it hide their results.</>}>No such game</PageTitle>
+      <Link href="/" className={linkClass}>Back to the ladder</Link>
     </>
   );
 }

@@ -1,38 +1,36 @@
 import Link from "next/link";
 import { ago, formatLength } from "@/lib/format";
+import { kdaRatio } from "@/lib/ladder";
 import type { Game } from "@/lib/players";
-import { ChampionName } from "./champion";
+import { championName, ChampionIcon } from "./champion";
 import { Change } from "./change";
-
-const COLUMNS = ["Champion", "Result", "K / D / A", "CS", "Length", "LP", "Played"];
 
 export function GameList({ games }: { games: Game[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-panel">
-      <table className="w-full text-left whitespace-nowrap">
-        <thead className="border-b border-line text-sm text-muted">
-          <tr>{COLUMNS.map((name) => <th key={name} scope="col" className="px-4 py-3 font-medium">{name}</th>)}</tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {games.map((g) => (
-            <tr key={g.id}>
-              <th scope="row" className="px-4 py-3 font-semibold"><Link href={`/games/${g.id}`} className="flex items-center gap-3 hover:text-gold">
-                <ChampionName champion={g.champion} />
-                {g.queue === "Ranked 5s" && <span className="text-sm font-normal text-muted">{g.queue}</span>}
-              </Link></th>
-              <td className={`px-4 py-3 ${g.win ? "text-win" : "text-loss"}`}>{g.win ? "Win" : "Loss"}</td>
-              <td className="px-4 py-3">
-                {g.kills} / {g.deaths} / {g.assists}
-                {g.pentas > 0 && <span className="ml-2 text-sm text-gold">Pentakill</span>}
-              </td>
-              <td className="px-4 py-3">{g.cs}</td>
-              <td className="px-4 py-3">{formatLength(g.seconds)}</td>
-              <td className="px-4 py-3"><Change lp={g.lp} /></td>
-              <td className="px-4 py-3 text-sm text-muted">{ago(g.endedAt)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="space-y-2">
+      {games.map((g) => (
+        <li key={g.id}>
+          <Link href={`/games/${g.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 rounded-xl bg-panel px-4 py-3 transition-colors hover:bg-sunken md:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_4rem]">
+            <ChampionIcon champion={g.champion} size="medium" />
+            <span className="min-w-0">
+              <strong className="block truncate">{championName(g.champion)}</strong>
+              <span className="text-sm text-muted">
+                <span className={`font-semibold ${g.win ? "text-win" : "text-loss"}`}>{g.win ? "Win" : "Loss"}</span> · {ago(g.endedAt)}
+                {g.queue === "Ranked 5s" && ` · ${g.queue}`}
+              </span>
+            </span>
+            <span className="text-right md:text-left">
+              <span className="block font-semibold tabular-nums">{g.kills} / {g.deaths} / {g.assists}</span>
+              <span className="text-sm text-muted">
+                {g.pentas > 0 ? <strong className="text-foreground">Pentakill</strong> : `${kdaRatio(g) ?? "Perfect"} KDA`}
+                {g.lp !== null && <span className="md:hidden"> · <Change lp={g.lp} /> LP</span>}
+              </span>
+            </span>
+            <span className="hidden text-sm text-muted md:block">{g.cs} CS<span className="block">{formatLength(g.seconds)}</span></span>
+            <span className="hidden text-right font-semibold md:block"><Change lp={g.lp} />{g.lp !== null && <span className="text-sm font-normal text-muted"> LP</span>}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
