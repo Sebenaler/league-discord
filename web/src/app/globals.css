@@ -62,10 +62,32 @@
   }
 }
 
+/* Goes behind the sticky header, so the page does not show through the links as it scrolls under them. */
+@utility bar {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(3 30 33 / 0.82);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border-bottom: 1px solid var(--color-line);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: #0b2c2f;
+    backdrop-filter: none;
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;
     scrollbar-gutter: stable;
+    /* Keeps what the browser scrolls to, such as a focused link, clear of the header or the phone tab bar. */
+    scroll-padding-block: 1rem 6rem;
+
+    @variant sm {
+      scroll-padding-block: 5.5rem 1rem;
+    }
   }
 
   body {

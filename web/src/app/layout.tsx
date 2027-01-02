@@ -19,15 +19,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${archivo.variable} h-full antialiased`}>
       {/* The bottom padding keeps the phone tab bar from covering the page. */}
       <body className="flex min-h-full flex-col pb-24 sm:pb-0">
-        {/* No glass on the header itself: a blurred parent would trap the phone tab bar inside it. */}
-        <header className="z-20 mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-4 py-4 sm:sticky sm:top-0 sm:px-6">
-          <Link href="/" className="wide text-lg">League Companion</Link>
-          <div className="flex items-center gap-5">
-            {/* Knowing the current page can need the address, which a prerendered page does not have yet. */}
-            <Suspense>
-              <Nav me={<Suspense><MyPageLink /></Suspense>} />
-            </Suspense>
-            <Suspense><SignOut /></Suspense>
+        {/* The blur is on ::before, not the header itself: a blurred parent would trap the phone tab bar inside it. */}
+        <header className="z-20 sm:sticky sm:top-0 sm:before:bar">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-6 px-4 py-4 sm:px-6 sm:py-3">
+            <Link href="/" className="wide text-lg">League Companion</Link>
+            <div className="flex items-center gap-5">
+              {/* Knowing the current page can need the address, which a prerendered page does not have yet. */}
+              <Suspense>
+                <Nav me={<Suspense><MyPageLink /></Suspense>} />
+              </Suspense>
+              <Suspense><SignOut /></Suspense>
+            </div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">{children}</main>
