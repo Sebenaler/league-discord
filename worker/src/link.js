@@ -3,12 +3,26 @@ import { formatRank } from './ranks.js';
 import { weekStart } from './reports.js';
 import { button, GREEN, row, TEAL } from './ui.js';
 
-const LINK_MINUTES = 15;
+const LINK_MINUTES = 30;
 const COOLDOWN = 20_000;
 const STARTER_ICONS = 29; // icons 0-28 are owned by every account
+const plain = (riotId) => riotId.replace(/([\\*_~`|])/g, '\\$1'); // stops a name acting as formatting
 
 // Proves account ownership by asking for a specific profile icon.
 export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboard }) {
+  // What to do next. Verify edits this same message, so `content` is where its answer shows.
+  const steps = (riotId, icon, content = '') => ({
+    content,
+    embeds: [{
+      title: 'Prove this account is yours',
+      color: TEAL,
+      description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank, Solo/Duo results and Ranked 5s games to this server, and the bot saves your daily rank and the stats from those games. Use \`/privacy\` to hide your results, or \`/unlink\` to stop and delete them.`,
+      thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/profileicon/${icon}.png` },
+      fields: [{ name: 'Account', value: plain(riotId) }],
+    }],
+    components: [row(button('link:verify', 'Verify', GREEN))],
+  });
+
   async function startLink(env, userId, input) {
     const match = /^\s*([^#]{3,16}?)\s*#\s*([^#\s]{3,5})\s*$/u.exec(input);
     if (!match) return { content: 'That does not look like a Riot ID. Use the format `Name#NA1`.' };
@@ -35,24 +49,25 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     const riotId = `${account.gameName}#${account.tagLine}`;
     await env.DB.prepare('INSERT OR REPLACE INTO pending VALUES (?, ?, ?, ?, ?)')
       .bind(userId, account.puuid, riotId, icon, Date.now() + LINK_MINUTES * 60_000).run();
-    return {
-      embeds: [{
-        title: 'Prove this account is yours',
-        color: TEAL,
-        description: `1. In the League client, change your profile icon to the one shown here.\n2. Press **Verify** within ${LINK_MINUTES} minutes.\n\nIt is a free starter icon. You can change back afterwards.\n\nLinking shows your rank, Solo/Duo results and Ranked 5s games to this server, and the bot saves your daily rank and the stats from those games. Use \`/privacy\` to hide your results, or \`/unlink\` to stop and delete them.`,
-        thumbnail: { url: `https://ddragon.leagueoflegends.com/cdn/${ids.ddragon}/img/profileicon/${icon}.png` },
-        fields: [{ name: 'Account', value: riotId.replace(/([\\*_~`|])/g, '\\$1') }],
-      }],
-      components: [row(button('link:verify', 'Verify', GREEN))],
-    };
+    return steps(riotId, icon);
   }
+
+  // Replaces the steps and the button, because there is nothing left to press.
+  const done = (content) => ({ content, embeds: [], components: [] });
 
   async function verifyLink(env, userId) {
     const p = await env.DB.prepare('SELECT * FROM pending WHERE discord_id = ?').bind(userId).first();
-    if (!p?.puuid || p.expires_at < Date.now()) return { content: 'This link request expired. Use `/link` again.' };
+    if (!p) { // pressed twice: the first press linked it and deleted the request
+      const m = await env.DB.prepare('SELECT riot_id FROM members WHERE discord_id = ?').bind(userId).first();
+      if (m) return done(`✅ **Linked!** Your account is **${plain(m.riot_id)}**. You can change your icon back now.`);
+    }
+    if (!p?.puuid || p.expires_at < Date.now()) return done('This link request expired. Use `/link` again.');
     const { profileIconId } = await getSummoner(env, p.puuid);
     if (profileIconId !== p.icon) {
-      return { content: 'Your icon has not changed yet. Riot can take a minute to update, so wait a moment and press **Verify** again.' };
+      // The time makes each answer look different, so pressing again never seems to do nothing. The steps are sent
+      // again too, in case this is an older message that shows a different icon.
+      const now = Math.floor(Date.now() / 1000);
+      return steps(p.riot_id, p.icon, `⏳ **Riot still shows your old icon.** It can take a few minutes to update. Check that yours matches the one below, then press **Verify** again.\n-# Last checked <t:${now}:T>. This request ends <t:${Math.floor(p.expires_at / 1000)}:R>.`);
     }
     const rank = await getSoloRank(env, p.puuid);
     const old = await env.DB.prepare('SELECT discord_id FROM members WHERE puuid = ? AND discord_id != ?')
@@ -73,7 +88,7 @@ export function createLink(ids, { syncRole, forget, forgetExtras, postLeaderboar
     const avatar = await syncRole(env, userId, rank.tier);
     await env.DB.prepare('UPDATE members SET avatar = ? WHERE discord_id = ?').bind(avatar, userId).run();
     await postLeaderboard(env).catch((e) => console.error(e.message));
-    return { content: `Linked! Your Solo/Duo rank is **${formatRank(rank)}**. You can change your icon back now.` };
+    return done(`✅ **Linked!** Your Solo/Duo rank is **${formatRank(rank)}**. You can change your icon back now.`);
   }
 
   async function unlink(env, userId, everything) {

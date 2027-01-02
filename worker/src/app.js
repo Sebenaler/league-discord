@@ -90,7 +90,7 @@ export function createApp(ids, champions, builds) {
         : riot ? 'Riot is not responding right now. Try again in a couple of minutes.'
           : 'Something went wrong. Please try again.' };
     }
-    // Fills in the "thinking" message.
+    // Fills in the "thinking" message, or changes the one with the button.
     await followUp(env, interaction, 'PATCH', '/messages/@original', { ...reply, allowed_mentions: { parse: [] } });
   }
 
@@ -120,7 +120,7 @@ export function createApp(ids, champions, builds) {
       const answer = (content) => Response.json({ type: 4, data: { content, flags: EPHEMERAL } });
       if (i.guild_id !== ids.guildId) return answer('This only works in the League server.');
       const userId = i.member.user.id;
-      let work;
+      let work, edits = false;
       if (i.type === 2 && i.data.name === 'link') {
         work = () => link.startLink(env, userId, i.data.options[0].value);
       } else if (i.type === 2 && i.data.name === 'unlink') {
@@ -130,6 +130,7 @@ export function createApp(ids, champions, builds) {
       } else if (i.type === 2 && i.data.name === 'guess') {
         work = () => guess.play(env, i);
       } else if (i.type === 3 && i.data.custom_id === 'link:verify') {
+        edits = true;
         work = () => link.verifyLink(env, userId);
       } else if (i.type === 3 && i.data.custom_id.startsWith('shop:')) {
         work = () => shop.choose(env, i);
@@ -144,7 +145,8 @@ export function createApp(ids, champions, builds) {
       }
       // Discord wants an answer within 3 seconds, so reply "thinking" and follow up.
       ctx.waitUntil(finish(env, i, work));
-      return Response.json({ type: 5, data: { flags: EPHEMERAL } });
+      // 6 says nothing yet, and lets us change the message that the button is on.
+      return Response.json(edits ? { type: 6 } : { type: 5, data: { flags: EPHEMERAL } });
     },
     scheduled,
   };
