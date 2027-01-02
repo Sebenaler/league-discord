@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { DuoList } from "@/components/duo-list";
+import { DuoList, RivalList } from "@/components/duo-list";
+import { Empty, PageTitle, SectionTitle } from "@/components/page-title";
 import { getDuos } from "@/lib/data";
 import { bestDuos, MIN_GAMES, rivalries } from "@/lib/duos";
 
@@ -9,9 +10,8 @@ export const metadata: Metadata = { title: "Duos" };
 export default function DuosPage() {
   return (
     <>
-      <h1 className="text-3xl font-bold">Duos</h1>
-      <p className="mt-2 text-muted">Who wins together, and who wins when friends meet on opposite teams. Ranked Solo/Duo games only.</p>
-      <Suspense fallback={<p className="mt-10 text-muted">Loading duos…</p>}>
+      <PageTitle note="Who wins together, and who wins when friends land on opposite teams. Ranked Solo/Duo games only.">Duos</PageTitle>
+      <Suspense fallback={<p className="text-muted">Loading duos…</p>}>
         <Duos />
       </Suspense>
     </>
@@ -23,15 +23,19 @@ async function Duos() {
   const best = bestDuos(duos);
   const rivals = rivalries(duos);
   return (
-    <>
-      <h2 className="mt-10 mb-4 text-xl font-bold">Best duos</h2>
-      {best.length ? <DuoList duos={best} kind="together" /> : (
-        <p className="text-muted">No duos yet. Queue up with a friend who has linked their account. After {MIN_GAMES} games together, you are ranked.</p>
-      )}
-      <h2 className="mt-10 mb-4 text-xl font-bold">Rivalries</h2>
-      {rivals.length ? <DuoList duos={rivals} kind="against" /> : (
-        <p className="text-muted">No rivalries yet. They start when two members land on opposite teams.</p>
-      )}
-    </>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-12 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+      <section>
+        <SectionTitle>Best duos</SectionTitle>
+        {best.length ? <DuoList duos={best} /> : (
+          <Empty>No duos yet. Queue up with a friend who has linked their account. After {MIN_GAMES} games together, you are ranked.</Empty>
+        )}
+      </section>
+      <section>
+        <SectionTitle>Rivalries</SectionTitle>
+        {rivals.length ? <RivalList duos={rivals} /> : (
+          <Empty>No rivalries yet. They start when two members land on opposite teams.</Empty>
+        )}
+      </section>
+    </div>
   );
 }

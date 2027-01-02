@@ -3,6 +3,7 @@
 import { startTransition, useOptimistic, useState, type SubmitEvent } from "react";
 import { addCommentAction, deleteCommentAction } from "@/lib/actions";
 import { cleanComment, MAX_COMMENT, type Comment } from "@/lib/comment-text";
+import { buttonClass } from "./page-title";
 
 type Shown = Comment & { saving?: boolean };
 type Edit = { add: Shown } | { remove: number };
@@ -41,9 +42,9 @@ export function CommentThread({ gameId, comments }: { gameId: string; comments: 
   return (
     <>
       {shown.length === 0 && <p className="text-muted">No comments yet.</p>}
-      <ul className="space-y-3">
+      <ul className="space-y-2">
         {shown.map((c) => (
-          <li key={c.id} className={`rounded-lg border border-line bg-panel px-4 py-3 ${c.saving ? "opacity-60" : ""}`}>
+          <li key={c.id} className={`rounded-2xl glass px-5 py-4 ${c.saving ? "opacity-60" : ""}`}>
             <div className="flex items-baseline justify-between gap-4 text-sm text-muted">
               <p className="min-w-0 wrap-anywhere"><span className="font-semibold text-foreground">{c.author}</span> · {c.when}</p>
               {c.canDelete && (
@@ -69,13 +70,13 @@ export function CommentThread({ gameId, comments }: { gameId: string; comments: 
           maxLength={MAX_COMMENT}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="mt-2 block w-full rounded-lg border border-line bg-panel px-4 py-3"
+          className="mt-2 block w-full rounded-2xl border-2 border-line bg-panel px-4 py-3"
         />
         <div className="mt-3 flex items-center justify-between gap-4">
           <p role="alert" className="text-sm text-loss">{problem}</p>
           <span className="flex shrink-0 items-center gap-4">
             {text.length > MAX_COMMENT - 100 && <span className="text-sm text-muted">{MAX_COMMENT - text.length} left</span>}
-            <button type="submit" className="cursor-pointer rounded-lg bg-gold px-5 py-2 font-semibold text-background hover:brightness-110">Post</button>
+            <button type="submit" className={buttonClass}>Post</button>
           </span>
         </div>
       </form>

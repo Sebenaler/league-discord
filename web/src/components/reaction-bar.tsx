@@ -33,7 +33,7 @@ export function ReactionBar({ gameId, reactions }: { gameId: string; reactions: 
               aria-label={`${r.label}: ${names.join(", ") || "nobody yet"}`}
               title={names.join(", ") || r.label}
               onClick={() => click(r)}
-              className={`flex h-10 min-w-12 cursor-pointer items-center justify-center gap-2 rounded-full border px-3 hover:border-gold ${r.mine ? "border-gold bg-line" : "border-line bg-panel"}`}
+              className={`flex h-11 min-w-12 cursor-pointer items-center justify-center gap-2 rounded-full px-4 transition-colors ${r.mine ? "bg-bill text-on-bill" : "bg-panel hover:bg-sunken"}`}
             >
               <span aria-hidden>{r.emoji}</span>
               {names.length > 0 && <span aria-hidden className="text-sm tabular-nums">{names.length}</span>}
