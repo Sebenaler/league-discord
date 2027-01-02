@@ -32,7 +32,12 @@ export function Leaderboard({ players, me, updatedAt }: { players: Player[]; me:
       setSortKey(key);
     };
     // Slides the rows to their new places, in browsers that can.
-    if (document.startViewTransition) document.startViewTransition(() => flushSync(update));
+    if (document.startViewTransition) {
+      // A name of its own keeps the header above the rows while they move. Only for that long, because it stops the blur.
+      const header = document.querySelector<HTMLElement>("body > header");
+      header?.style.setProperty("view-transition-name", "header");
+      document.startViewTransition(() => flushSync(update)).finished.finally(() => header?.style.removeProperty("view-transition-name"));
+    }
     else update();
   }
 
