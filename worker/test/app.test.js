@@ -104,7 +104,7 @@ test('refresh updates ranks, drops leavers and stays under 50 calls', async () =
   assert.deepEqual(w.roles.x0, ['role-Gold']);
   assert.equal(w.db.prepare("SELECT count(*) n FROM members WHERE discord_id='x3'").get().n, 0);
   assert.ok(w.calls <= 50, `used ${w.calls} calls`);
-  assert.equal(w.chat.length, 1); // all alerts share one message
+  assert.equal(w.chat.length, 2); // everyone has a promotion and a pass, and still shares two messages
   console.log(`calls in a worst-case run: ${w.calls}`);
 });
 

@@ -1,8 +1,9 @@
 import { discord, getAccount, getSoloRank } from './api.js';
 import { noteFives } from './fives.js';
 import { shownAwards } from './awards.js';
-import { rankCard } from './cards.js';
+import { passCard, rankCard } from './cards.js';
 import { saveDay } from './history.js';
+import { notePass, passedBy } from './passes.js';
 import { leaderboardMessage, title, titleNames } from './ranks.js';
 import { rankNews, score } from './reports.js';
 
@@ -39,6 +40,7 @@ export function createMembers(ids) {
   // Deletes everything stored about a member's League account.
   const forget = (env, discordId) => env.DB.batch([
     env.DB.prepare('DELETE FROM loss_messages WHERE riot_id IN (SELECT riot_id FROM members WHERE discord_id = ?)').bind(discordId),
+    env.DB.prepare('DELETE FROM passes WHERE ?1 IN (passer, passed)').bind(discordId),
     ...['members', 'pending', 'week_start', 'hide_live', 'streaks', 'due', 'games', 'awards', 'rank_days', 'games_5s', 'fives'].map((table) => env.DB
       .prepare(`DELETE FROM ${table} WHERE discord_id = ?`).bind(discordId)),
   ]);
@@ -72,8 +74,9 @@ export function createMembers(ids) {
       leaderboardMessage(members, { crests: ids.crests, gains, titles: titleNames(ids, worn, awards) }));
   }
 
-  // Returns { rank, alert }, or null if there is nothing to report.
-  async function refreshMember(env, m) {
+  // others: members who do not hide their results, for noticing who was passed.
+  // Returns { rank, alerts }, or null if there is nothing to report.
+  async function refreshMember(env, m, others) {
     let rank;
     try {
       rank = await getSoloRank(env, m.puuid);
@@ -99,7 +102,9 @@ export function createMembers(ids) {
     // games for results.js, and only the one that sees the old rank announces the change.
     const news = rankNews(m, rank);
     const played = rank.wins + rank.losses > m.wins + m.losses;
+    const passed = others.some((o) => o.discord_id === m.discord_id) ? passedBy(m, rank, others) : [];
     const saved = await env.DB.batch([
+      ...passed.map((o) => notePass(env, m, o)),
       noteFives(env, m, rank.fives),
       ...(played ? [env.DB.prepare(`INSERT INTO due (discord_id, games, score, since)
         SELECT discord_id, wins + losses, ?, ? FROM members WHERE discord_id = ? AND puuid = ? AND wins = ? AND losses = ?
@@ -112,12 +117,19 @@ export function createMembers(ids) {
       saveDay(env, m),
     ]);
     const { meta } = saved.at(-2); // the members update
-    return { rank, alert: meta.changes && news.alert ? rankCard(news.alert, ids.crests) : null };
+    const told = passed.filter((_, n) => saved[n].meta.changes);
+    return { rank, alerts: [
+      ...(meta.changes && news.alert ? [rankCard(news.alert, ids.crests)] : []),
+      ...(told.length ? [passCard(m.discord_id, told, rank, score(rank) - score(told[0]), avatar)] : []),
+    ] };
   }
 
   // Updates the members who have waited longest. Returns any rank alerts.
   async function refresh(env, note) {
-    const { results } = await env.DB.prepare('SELECT * FROM members ORDER BY checked_at LIMIT ?').bind(PER_RUN).all();
+    const { results: everyone } = await env.DB.prepare(`SELECT *, discord_id IN (SELECT discord_id FROM hide_live) AS hidden
+      FROM members ORDER BY checked_at`).all();
+    const results = everyone.slice(0, PER_RUN);
+    let others = everyone.filter((m) => !m.hidden);
     if (results.length) {
       // Marked first, so one broken account cannot block the queue.
       await env.DB.batch(results.map((m) => env.DB
@@ -126,7 +138,10 @@ export function createMembers(ids) {
     const news = [];
     for (const m of results) {
       try {
-        news.push((await refreshMember(env, m))?.alert);
+        const fresh = await refreshMember(env, m, others);
+        if (fresh) news.push(...fresh.alerts);
+        // The next ones are compared with the new rank, or with nobody if this member has left.
+        others = others.flatMap((o) => (o.discord_id !== m.discord_id ? [o] : fresh ? [{ ...o, ...fresh.rank }] : []));
         note.ok();
       } catch (e) {
         note.fail(e);
