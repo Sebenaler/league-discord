@@ -8,6 +8,7 @@ import { Change } from "@/components/change";
 import { GameList } from "@/components/game-list";
 import { Empty, SectionTitle } from "@/components/page-title";
 import { RankChart } from "@/components/rank-chart";
+import { Updated } from "@/components/updated";
 import { getPlayer } from "@/lib/data";
 import { formatDay } from "@/lib/format";
 import { favorites, tierColor } from "@/lib/ladder";
@@ -33,6 +34,7 @@ async function Profile({ id }: { id: string }) {
   return (
     <div style={{ "--tier": tierColor(player.rank?.tier ?? null) } as React.CSSProperties}>
       <Summary player={player} />
+      <div className="mt-3 flex justify-end px-2"><Updated at={player.at} /></div>
       {player.hidden ? (
         <div className="mt-8"><Empty>This member hides their results.</Empty></div>
       ) : (

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ago, formatDay, formatLength } from "./format";
+import { ago, formatDay, formatLength, sinceUpdate } from "./format";
 
 test("says how long ago something was", () => {
   const now = Date.UTC(2027, 0, 10);
@@ -13,4 +13,11 @@ test("says how long ago something was", () => {
 test("writes days and game lengths", () => {
   expect(formatDay("2027-01-01")).toBe("Jan 1, 2027");
   expect(formatLength(1805)).toBe("30:05");
+});
+
+test("says how long ago an update was, in steps of ten seconds", () => {
+  const at = (seconds: number) => sinceUpdate(0, seconds * 1000);
+  expect([-3, 0, 9].map(at)).toEqual(["just now", "just now", "just now"]);
+  expect([10, 29, 59].map(at)).toEqual(["10 seconds ago", "20 seconds ago", "50 seconds ago"]);
+  expect([60, 150].map(at)).toEqual(["1 minute ago", "2 minutes ago"]);
 });

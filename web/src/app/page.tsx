@@ -21,7 +21,7 @@ export default function HomePage() {
 
 // Separate from the page, so the heading can show while the session is checked.
 async function Players() {
-  const [players, me] = await Promise.all([getPlayers(), requireMember()]);
+  const [{ players, at }, me] = await Promise.all([getPlayers(), requireMember()]);
   if (!players.length) return <Empty>Nobody has linked an account yet. Type <code>/link</code> in Discord to be the first.</Empty>;
-  return <Leaderboard players={players} me={me.id} />;
+  return <Leaderboard players={players} me={me.id} updatedAt={at} />;
 }

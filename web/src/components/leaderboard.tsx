@@ -8,6 +8,7 @@ import { shortName, sortPlayers, winRate, type Player, type SortKey } from "@/li
 import { formatRank } from "@/lib/rank";
 import { Avatar } from "./avatar";
 import { Change } from "./change";
+import { Updated } from "./updated";
 
 const SORTS: { key: SortKey; label: string }[] = [
   { key: "rank", label: "Rank" },
@@ -18,7 +19,7 @@ const percent = (n: number) => `${n * 100}%`;
 // The same columns for the scale and every row, so they line up. On phones the lane drops to its own line.
 const GRID = "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 lg:grid-cols-[1.5rem_14rem_minmax(0,1fr)_5.5rem_4.5rem] lg:gap-x-6 lg:px-6";
 
-export function Leaderboard({ players, me }: { players: Player[]; me: string }) {
+export function Leaderboard({ players, me, updatedAt }: { players: Player[]; me: string; updatedAt: number }) {
   const [sortKey, setSortKey] = useState<SortKey>("rank");
   const [reversed, setReversed] = useState(false);
   const { segments, places } = layoutLadder(players);
@@ -37,21 +38,24 @@ export function Leaderboard({ players, me }: { players: Player[]; me: string }) 
 
   return (
     <section aria-label="Players">
-      <div role="group" aria-label="Sort by" className="mb-4 glass inline-flex rounded-full p-1">
-        {SORTS.map(({ key, label }) => {
-          const on = key === sortKey;
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={on}
-              onClick={() => choose(key)}
-              className={`min-h-10 cursor-pointer rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors ${on ? "bg-foreground text-background" : "text-muted hover:text-foreground"}`}
-            >
-              {label}{on && <><span aria-hidden> {reversed ? "↑" : "↓"}</span><span className="sr-only">, {reversed ? "lowest" : "highest"} first</span></>}
-            </button>
-          );
-        })}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div role="group" aria-label="Sort by" className="glass inline-flex rounded-full p-1">
+          {SORTS.map(({ key, label }) => {
+            const on = key === sortKey;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => choose(key)}
+                className={`min-h-10 cursor-pointer rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors ${on ? "bg-foreground text-background" : "text-muted hover:text-foreground"}`}
+              >
+                {label}{on && <><span aria-hidden> {reversed ? "↑" : "↓"}</span><span className="sr-only">, {reversed ? "lowest" : "highest"} first</span></>}
+              </button>
+            );
+          })}
+        </div>
+        <Updated at={updatedAt} />
       </div>
       <div className="overflow-hidden rounded-2xl glass">
         {segments.length > 0 && <Scale segments={segments} />}
