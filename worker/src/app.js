@@ -22,6 +22,8 @@ import { isFromDiscord } from './verify.js';
 // These must match the cron triggers in wrangler.jsonc. Any other one refreshes ranks.
 const WEEKLY = '0 18 * * MON';
 const RESULTS = '2-59/5 * * * *';
+// With more cards than this, Ranked 5s games wait for the next run, to stay under 50 outgoing calls.
+const BUSY = 10;
 
 export function createApp(ids, champions, builds) {
   const health = createHealth(ids);
@@ -49,8 +51,9 @@ export function createApp(ids, champions, builds) {
     if (event.cron === RESULTS) {
       return health.watch(env, 'results', async (note) => {
         await health.checkChannels(env, note);
-        await announce(env, await results.report(env, note));
-        await saveFives(env, note, ids, results.resultMessage);
+        const news = await results.report(env, note);
+        await announce(env, news);
+        if (news.length <= BUSY) await saveFives(env, note, ids, results.resultMessage);
       });
     }
     return health.watch(env, 'refresh', async (note) => announce(env, await members.refresh(env, note)));

@@ -151,8 +151,8 @@ export function createResults(ids, champions, { refreshMember }) {
           // A friend in the same game whose own refresh has not come round yet.
           if (!before.has(who) && !refreshed.has(who) && refreshed.size < REFRESHES) {
             refreshed.add(who);
-            const fresh = await refreshMember(env, m).catch((e) => console.error(e.message));
-            if (fresh?.alert) alerts.push(fresh.alert);
+            const fresh = await refreshMember(env, m, [...members.values()]).catch((e) => console.error(e.message));
+            if (fresh) alerts.push(...fresh.alerts);
             if (fresh && total(fresh.rank) > total(m)) {
               before.set(who, { games: total(m), score: score(m) });
               m = { ...m, ...fresh.rank };

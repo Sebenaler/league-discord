@@ -1,6 +1,6 @@
 import { ranks } from '../../server.config.js';
 import { formatRank, rankName, text, title, V2 } from './ranks.js';
-import { GOLD, mention, pick } from './ui.js';
+import { GOLD, mention, pick, TEAL } from './ui.js';
 
 // The cards posted in chat. Each is one container; `pack` puts them into messages.
 const FIRE = 0xff7a1a, ICE = 0x6ec6ff, RED = 0xcd4545, GREY = 0x5c6370;
@@ -38,6 +38,13 @@ export function rankCard({ kind, id, from, to }, crests = {}) {
     `-# ${pick(['The climb is real.', 'Someone check their replays.', 'Drinks are on them.'])}`,
   ].join('\n'), crest));
 }
+
+// passed: the members they climbed past, best first. ahead: LP between them and the best one.
+export const passCard = (id, passed, rank, ahead, avatar) => card(TEAL, withPicture([
+  `## 🏁 ${mention(id)} passed ${passed.slice(0, 3).map((m) => mention(m.discord_id)).join(' and ')}`,
+  `**${formatRank(rank)}** · ${ahead} LP ahead`,
+  `-# ${pick(['Check your mirrors.', 'The ladder has spoken.', 'Your move.'])}`,
+].join('\n'), avatar ?? NO_AVATAR));
 
 // streak: wins in a row, or losses in a row as a negative number.
 export function streakCard(id, streak, avatar) {

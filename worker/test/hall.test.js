@@ -113,7 +113,7 @@ test('records: a tie is not announced, and a first LP record breaks nothing', as
   finishGame(w, 1, ['u1']); w.lp = 70;
   await round(w);
   assert.match(line(await show(w), 'Biggest LP gain'), /\+20 LP\n<@u1>/);
-  assert.equal(w.chat.length, 0);
+  assert.doesNotMatch(chat(w), /record/);
 });
 
 test('records: each game in a run is compared with the one before it', async () => {
@@ -179,6 +179,8 @@ test('records: the busiest run stays under 50 calls with a record, a streak and 
     w.matches[`NA1_${n}`].info.participants[1].kills = 10 + n;
     w.matches[`NA1_${n}`].info.gameEndTimestamp += n * 1000;
   }
+  // The two friends who are refreshed in this run also climb past everyone.
+  w.db.exec("UPDATE members SET lp = 1 WHERE discord_id IN ('x10', 'x11')");
   w.channels = ['staff'];
   w.db.prepare("INSERT INTO loss_messages (riot_id, message) VALUES ('Faker#NA1', ?)").run('x'.repeat(200));
   for (let n = 0; n < 5; n++) { // Ranked 5s games to save in the same run
@@ -188,10 +190,14 @@ test('records: the busiest run stays under 50 calls with a record, a streak and 
   }
   w.calls = 0;
   await report(w);
-  assert.equal(w.results.length, 7); // 6 Solo/Duo and 1 Ranked 5s
+  assert.equal(w.results.length, 6);
+  assert.equal(chat(w).match(/🏁/g).length, 2);
   for (const card of [/New server record/g, /losses in a row/g, /### 💀/g]) assert.equal(chat(w).match(card).length, 12);
   assert.ok(w.calls < 50, `used ${w.calls} calls`);
   console.log(`calls in the busiest run with records: ${w.calls}`);
+  await report(w); // the games that were left, which is still a lot of cards
+  await report(w);
+  assert.equal(w.db.prepare('SELECT count(*) n FROM games_5s').get().n, 1); // the Ranked 5s game waited until it was quiet
 });
 
 test('records: a card with every record fits Discord limits', () => {

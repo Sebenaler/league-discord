@@ -71,6 +71,11 @@ CREATE TABLE IF NOT EXISTS fives (
   discord_id TEXT PRIMARY KEY, total INTEGER NOT NULL, shown_since INTEGER NOT NULL,
   due_since INTEGER, tries INTEGER NOT NULL DEFAULT 0
 );
+-- When chat was last told that one member passed another on the ladder, so two who keep swapping are not posted every game.
+CREATE TABLE IF NOT EXISTS passes (
+  passer TEXT NOT NULL, passed TEXT NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (passer, passed)
+);
 -- One row per timer, plus 'riot' for the API key. alerted: staff have been told.
 CREATE TABLE IF NOT EXISTS health (
   job TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0,

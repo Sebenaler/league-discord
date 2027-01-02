@@ -14,8 +14,8 @@ Cloudflare's free plan.
   gained this week.
 - **Match results.** Posts each finished Solo/Duo game with the score and LP change. Ranked 5s games are posted
   too, without LP, and do not count toward gold, streaks, records or duos.
-- **Alert cards and a weekly recap.** Promotions, tier drops, win and loss streaks, biggest climb and most
-  games.
+- **Alert cards and a weekly recap.** Promotions, tier drops, climbing past another member, win and loss streaks,
+  biggest climb and most games.
 - **Weekly awards.** The recap also hands out Most Deaths, Ward Hater, CS Goblin and Carried by
   Friends. Winners wear the award by their name until the next recap. It takes at least 3 saved games
   that week, or 2 wins with a friend for Carried by Friends.
