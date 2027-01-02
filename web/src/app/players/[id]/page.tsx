@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Avatar } from "@/components/avatar";
 import { ChampionIcon } from "@/components/champion";
 import { Change } from "@/components/change";
@@ -17,9 +18,12 @@ export const metadata: Metadata = { title: "Player" };
 
 export default function PlayerPage({ params }: PageProps<"/players/[id]">) {
   return (
-    <Suspense fallback={<p className="text-muted">Loading player…</p>}>
-      {params.then(({ id }) => <Profile id={id} />)}
-    </Suspense>
+    <>
+      <Suspense fallback={<p className="text-muted">Loading player…</p>}>
+        {params.then(({ id }) => <Profile id={id} />)}
+      </Suspense>
+      <AutoRefresh />
+    </>
   );
 }
 

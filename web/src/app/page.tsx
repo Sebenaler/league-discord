@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Leaderboard } from "@/components/leaderboard";
 import { LiveStrip } from "@/components/live-strip";
 import { Empty, PageTitle } from "@/components/page-title";
@@ -13,6 +14,7 @@ export default function HomePage() {
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl glass"><span className="sr-only">Loading players…</span></div>}>
         <Players />
       </Suspense>
+      <AutoRefresh />
     </>
   );
 }
