@@ -11,6 +11,7 @@ import { lossCommand, suggestPlayers } from './losses.js';
 import { createMembers } from './members.js';
 import { lfg, partyButton } from './party.js';
 import { profile } from './profile.js';
+import { random } from './random.js';
 import { weeklyRecap } from './reports.js';
 import { createResults } from './results.js';
 import { createShop } from './shop.js';
@@ -22,7 +23,7 @@ import { isFromDiscord } from './verify.js';
 const WEEKLY = '0 18 * * MON';
 const RESULTS = '2-59/5 * * * *';
 
-export function createApp(ids, champions) {
+export function createApp(ids, champions, builds) {
   const health = createHealth(ids);
   const members = createMembers(ids);
   const results = createResults(ids, champions, members);
@@ -71,7 +72,7 @@ export function createApp(ids, champions) {
     }
     if (i.type === 4) return i.data.name === 'guess' ? guess.suggest(env, i) : suggestPlayers(env, i);
     if (i.type !== 2) return null;
-    const commands = { lfg, gold, daily, shop: shop.open, lossmessage: lossCommand, champ: () => champ(i),
+    const commands = { lfg, gold, daily, shop: shop.open, lossmessage: lossCommand, champ: () => champ(i), random: () => random(champions, builds),
       duo: () => duo(env, i, champions),
       profile: () => profile(env, i, ids, champions), hall: () => hall(env, champions) };
     return Object.hasOwn(commands, i.data.name) ? commands[i.data.name](env, i, ids) : null;
