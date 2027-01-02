@@ -46,7 +46,7 @@ export function streakCard(id, streak, avatar) {
   const joke = pick(won ? ['Someone stop them.', 'Duo invites incoming.', 'Smurf allegations pending.']
     : ['Maybe an ARAM?', 'The next one is the turnaround.', 'Losers queue is real.']);
   return card(won ? FIRE : ICE, withPicture(
-    `## ${won ? '🔥' : '🧊'} ${length} ${won ? 'wins' : 'losses'} in a row\n${mention(id)}\n${squares}\n-# ${joke}`, avatar ?? NO_AVATAR));
+    `## ${won ? '🔥' : '🧊'} ${length} Solo/Duo ${won ? 'wins' : 'losses'} in a row\n${mention(id)}\n${squares}\n-# ${joke}`, avatar ?? NO_AVATAR));
 }
 
 // champion: an entry from champions.json, or undefined if it is too new.

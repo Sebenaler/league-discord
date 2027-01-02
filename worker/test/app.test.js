@@ -18,15 +18,33 @@ test('linking needs the right icon, then sets role and board; unlink clears them
   const w = world();
   await w.link('u1');
   await w.verify('u1');
-  assert.match(w.replies.at(-1).content, /not changed/);
+  const { icon } = w.db.prepare('SELECT icon FROM pending').get();
+  const waiting = w.replies.at(-1);
+  assert.match(waiting.content, /still shows your old icon.*\n.*Last checked <t:\d+:T>/);
+  assert.match(waiting.embeds[0].thumbnail.url, new RegExp(`/${icon}\\.png$`)); // the steps stay, with the button
+  assert.equal(waiting.components[0].components[0].custom_id, 'link:verify');
   assert.equal(w.member(), undefined);
   w.icon = w.db.prepare('SELECT icon FROM pending').get().icon;
   await w.verify('u1');
   assert.deepEqual(w.roles.u1, ['mod', 'role-Gold']);
+  assert.match(w.replies.at(-1).content, /Linked/);
+  assert.deepEqual([w.replies.at(-1).embeds, w.replies.at(-1).components], [[], []]);
+  await w.verify('u1'); // a second press must not say it expired
+  assert.match(w.replies.at(-1).content, /Linked/);
   assert.match(JSON.stringify(w.board), /<:g:1> \*\*Gold II, 50 LP\*\*.*60% · 6W 4L/);
   await w.unlink('u1');
   assert.deepEqual(w.roles.u1, ['mod']);
   assert.equal(w.member(), undefined);
+});
+
+test('Verify changes the message it is on; commands send a new one', async () => {
+  const w = world();
+  assert.deepEqual(await (await w.link('u1')).json(), { type: 5, data: { flags: 64 } });
+  assert.deepEqual(await (await w.verify('u1')).json(), { type: 6 });
+  w.db.exec('UPDATE pending SET expires_at = 1');
+  await w.verify('u1');
+  assert.match(w.replies.at(-1).content, /expired/);
+  assert.deepEqual(w.replies.at(-1).components, []);
 });
 
 test('proving ownership moves an account from another member', async () => {
@@ -437,10 +455,10 @@ test('streaks: counted from totals, including missed games', () => {
   assert.equal(nextStreak(at(-2, 5, 5), false, { wins: 5, losses: 6 }).streak, -3);
   assert.equal(nextStreak(at(6, 50, 50), true, { wins: 1, losses: 0 }).streak, 1); // new season
   const told = (from, to) => { const c = streakAlert('u', from && at(from, 0, 0), at(to, 0, 0)); return c && words(c); };
-  assert.match(told(2, 3), /3 wins in a row/);
-  assert.match(told(-4, -5), /5 losses in a row/);
-  assert.match(told(2, 4), /4 wins/); // passed 3 while a game was missed
-  assert.match(told(-9, 3), /3 wins/);
+  assert.match(told(2, 3), /3 Solo\/Duo wins in a row/);
+  assert.match(told(-4, -5), /5 Solo\/Duo losses in a row/);
+  assert.match(told(2, 4), /4 Solo\/Duo wins/); // passed 3 while a game was missed
+  assert.match(told(-9, 3), /3 Solo\/Duo wins/);
   for (const [from, to] of [[undefined, 1], [3, 4], [5, 6], [10, 11], [8, -1]]) assert.equal(told(from, to), null);
   assert.ok(told(14, 15));
 });
@@ -461,7 +479,7 @@ test('streaks: announced once in chat, skipped for remakes, and forgotten when h
   await play(4); await play(5);
   assert.equal(streak(), 4);
   assert.equal(w.chat.length, 1);
-  assert.match(words(w.chat[0]), /3 wins in a row/);
+  assert.match(words(w.chat[0]), /3 Solo\/Duo wins in a row/);
   await w.privacy('u1', 'hide');
   assert.equal(streak(), undefined);
 });
