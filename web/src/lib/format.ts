@@ -7,6 +7,13 @@ export function ago(then: number, now = Date.now()): string {
   return relative.format(-Math.floor(Math.max(0, now - then) / size), unit);
 }
 
+// Like "20 seconds ago", in steps of ten so it does not flicker.
+export function sinceUpdate(then: number, now: number): string {
+  const seconds = Math.floor((now - then) / 10_000) * 10;
+  if (seconds < 10) return "just now"; // also if the reader's clock is a little behind
+  return seconds < 60 ? `${seconds} seconds ago` : ago(then, now);
+}
+
 const dayFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 // "2027-01-01" becomes "Jan 1, 2027".

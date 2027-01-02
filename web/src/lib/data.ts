@@ -6,13 +6,16 @@ import type { LiveGames } from "./live";
 import type { GameDetails, Player, PlayerProfile } from "./players";
 import { requireMember } from "./session";
 
-export async function getPlayers(): Promise<Player[]> {
+// Stats, and when the site got them from the bot, in milliseconds.
+type Dated<T> = T & { at: number };
+
+export async function getPlayers(): Promise<Dated<{ players: Player[] }>> {
   await requireMember();
   return loadPlayers();
 }
 
 // Returns null if nobody with this Discord ID has linked an account.
-export async function getPlayer(id: string): Promise<PlayerProfile | null> {
+export async function getPlayer(id: string): Promise<Dated<PlayerProfile> | null> {
   await requireMember();
   return isId(id) ? loadPlayer(id) : null;
 }
@@ -50,18 +53,19 @@ const isId = (id: string) => /^\d{1,20}$/.test(id);
 // After five, the visit waits for a new one, so nobody who unlinks is shown for longer than that.
 const FRESH = { stale: 30, revalidate: 60, expire: 300 };
 
-async function loadPlayers(): Promise<Player[]> {
+async function loadPlayers(): Promise<Dated<{ players: Player[] }>> {
   "use cache";
   cacheLife(FRESH);
   const { players } = await askBot<{ players: Player[] }>("/api/players");
-  return players;
+  return { players, at: Date.now() };
 }
 
 // Saved separately for each id.
-async function loadPlayer(id: string): Promise<PlayerProfile | null> {
+async function loadPlayer(id: string): Promise<Dated<PlayerProfile> | null> {
   "use cache";
   cacheLife(FRESH);
-  return askBot<PlayerProfile>(`/api/players/${id}`).catch(nullIfMissing);
+  const player = await askBot<PlayerProfile>(`/api/players/${id}`).catch(nullIfMissing);
+  return player && { ...player, at: Date.now() };
 }
 
 async function loadGame(id: string): Promise<GameDetails | null> {

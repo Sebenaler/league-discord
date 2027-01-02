@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Avatar } from "@/components/avatar";
 import { ChampionIcon } from "@/components/champion";
 import { Change } from "@/components/change";
 import { GameList } from "@/components/game-list";
 import { Empty, SectionTitle } from "@/components/page-title";
 import { RankChart } from "@/components/rank-chart";
+import { Updated } from "@/components/updated";
 import { getPlayer } from "@/lib/data";
 import { formatDay } from "@/lib/format";
 import { favorites, tierColor } from "@/lib/ladder";
@@ -17,9 +19,12 @@ export const metadata: Metadata = { title: "Player" };
 
 export default function PlayerPage({ params }: PageProps<"/players/[id]">) {
   return (
-    <Suspense fallback={<p className="text-muted">Loading player…</p>}>
-      {params.then(({ id }) => <Profile id={id} />)}
-    </Suspense>
+    <>
+      <Suspense fallback={<p className="text-muted">Loading player…</p>}>
+        {params.then(({ id }) => <Profile id={id} />)}
+      </Suspense>
+      <AutoRefresh />
+    </>
   );
 }
 
@@ -29,6 +34,7 @@ async function Profile({ id }: { id: string }) {
   return (
     <div style={{ "--tier": tierColor(player.rank?.tier ?? null) } as React.CSSProperties}>
       <Summary player={player} />
+      <div className="mt-3 flex justify-end px-2"><Updated at={player.at} /></div>
       {player.hidden ? (
         <div className="mt-8"><Empty>This member hides their results.</Empty></div>
       ) : (
