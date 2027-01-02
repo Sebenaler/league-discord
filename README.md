@@ -30,9 +30,9 @@ Cloudflare's free plan.
   and most played champions. Games count from when the bot started saving them.
 - **Rank history.** The bot saves each member's rank once a day and keeps it for a year, ready for the
   website to chart.
-- **Community commands.** `/lfg` parties with Join buttons, `/champ`, and pretend gold earned
-  from ranked games and `/daily`, to spend in `/shop`
-  on titles, double gold and roasts.
+- **Community commands.** `/lfg` parties with Join buttons, `/champ`, `/random` for a champion with a
+  wacky build, and pretend gold earned from ranked games and `/daily`, to spend in `/shop` on titles, double
+  gold and roasts.
 - **Guess the Champion.** `/guess` is a daily puzzle with one mystery champion for everyone, six guesses
   and a clue after each. Solving it sooner pays more gold.
 - **Server as code.** Channels, roles, permissions, AutoMod and onboarding are built from
@@ -102,6 +102,7 @@ The bot has no always-on connection. It wakes for a command or a timer, then sto
 | `server.config.js` | The server's design: channels, roles, rules and shop titles |
 | `scripts/setup.js` | Builds the server from the design. Safe to run again |
 | `scripts/connect.js` | Links the Worker to Discord |
+| `scripts/builds.js` | Saves the items `/random` uses. Run it after a new patch and commit `worker/src/builds.json` |
 | `worker/` | The bot and its database schema |
 | [`web/`](web) | The companion website, in progress |
 | `test/`, `worker/test/` | Tests, run against fake Discord and Riot APIs and a real SQLite database |
@@ -172,7 +173,7 @@ Merging to `main` can deploy the bot once the tests pass. To set it up:
 4. Set the repository variable `AUTO_DEPLOY` to `true`. Any other value turns deploys off.
 
 Two things stay manual. **Before** merging, add new tables or columns to the live database; the
-deploy stops if any are missing. **After** merging, run `npm run activate` if slash commands changed.
+deploy stops if any are missing. **After** merging, run `npm run register` if slash commands changed.
 
 **Stats API**
 

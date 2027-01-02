@@ -1,6 +1,7 @@
 // Connects the leaderboard Worker to Discord. Safe to run again.
 //   npm run prepare-worker             uploads crests, posts the board, writes worker/src/ids.json
 //   npm run activate -- <url>          registers commands and points Discord at the Worker
+//   npm run register                   only registers commands, after one is added or changed
 import { writeFile } from 'node:fs/promises';
 import { ChannelType, Client, GatewayIntentBits, MessageFlags, PermissionFlagsBits, Routes } from 'discord.js';
 import * as config from '../server.config.js';
@@ -98,11 +99,7 @@ async function prepare(guild, app) {
 
 const player = { type: 3, name: 'player', description: 'Their Riot ID, like Name#NA1', required: true, max_length: 40, autocomplete: true };
 
-async function activate(guild, app) {
-  if (!url?.startsWith('https://')) throw new Error('Give the Worker URL, starting with https://');
-  // Discord calls the URL to check it before accepting it.
-  await app.edit({ interactionsEndpointURL: url });
-  console.log('+ Discord now sends commands to the Worker');
+async function register(guild) {
   await guild.commands.set([
     { name: 'link', description: 'Link your League account and join the leaderboard',
       options: [{ type: 3, name: 'riot_id', description: 'Your Riot ID, like Name#NA1', required: true, max_length: 40 }] },
@@ -133,11 +130,20 @@ async function activate(guild, app) {
     { name: 'duo', description: 'See how you and a friend do together, or the best duos', options: [
       { type: 6, name: 'friend', description: 'Leave empty for the best duos in the server' }] },
     { name: 'hall', description: 'The best and worst games on the server' },
+    { name: 'random', description: 'Get a random champion with a wacky build' },
     { name: 'champ', description: 'Get a random champion to play', options: [
       { type: 3, name: 'class', description: 'Limit to one class',
         choices: ['Assassin', 'Fighter', 'Mage', 'Marksman', 'Support', 'Tank'].map((c) => ({ name: c, value: c })) }] },
   ]);
   console.log('+ commands');
+}
+
+async function activate(guild, app) {
+  if (!url?.startsWith('https://')) throw new Error('Give the Worker URL, starting with https://');
+  // Discord calls the URL to check it before accepting it.
+  await app.edit({ interactionsEndpointURL: url });
+  console.log('+ Discord now sends commands to the Worker');
+  await register(guild);
   // Ranks now come from Riot, so members no longer choose their own.
   const onboarding = await guild.fetchOnboarding();
   const rankIds = new Set(config.ranks.map((r) => guild.roles.cache.find((x) => x.name === r.name)?.id));
@@ -156,8 +162,8 @@ async function activate(guild, app) {
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 try {
-  const run = { prepare, activate }[step];
-  if (!run) throw new Error('Use: connect.js prepare | connect.js activate <url>');
+  const run = { prepare, activate, register }[step];
+  if (!run) throw new Error('Use: connect.js prepare | connect.js activate <url> | connect.js register');
   const ready = new Promise((resolve) => client.once('clientReady', resolve));
   await client.login(DISCORD_TOKEN);
   await ready;

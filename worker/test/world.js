@@ -16,7 +16,8 @@ export const ids = {
 };
 Object.assign(ids, { chatChannelId: 'chat', lfgChannelId: 'lfg', queuePingId: 'ping', staffChannelId: 'staff', ownerId: 'owner', resultsChannelId: 'results', crests: { GOLD: '<:g:1>' }, shop: [{ id: 'silly', name: 'Silly', price: 300 }, { id: 'fancy', name: 'Hardstuck and Proud', price: 200 }] });
 export const champions = [{ key: 103, id: 'Ahri', name: 'Ahri', title: 'x', tags: ['Mage'] }];
-export const app = createApp(ids, champions);
+export const builds = JSON.parse(readFileSync(new URL('../src/builds.json', import.meta.url), 'utf8'));
+export const app = createApp(ids, champions, builds);
 
 export function world() {
   const db = new DatabaseSync(':memory:');

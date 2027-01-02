@@ -8,10 +8,11 @@
   "scripts": {
     "preview": "node scripts/setup.js --preview",
     "setup": "node --env-file=.env scripts/setup.js",
-    "prepare-worker": "node --env-file=.env scripts/connect.js prepare",
+    "prepare-worker": "node --env-file=.env scripts/connect.js prepare && node scripts/builds.js",
     "deploy": "wrangler deploy --config worker/wrangler.jsonc",
     "save-config": "COPYFILE_DISABLE=1 tar -cz -C worker wrangler.jsonc src/ids.json src/champions.json | base64 | gh secret set BOT_CONFIG --env production",
     "activate": "node --env-file=.env scripts/connect.js activate",
+    "register": "node --env-file=.env scripts/connect.js register",
     "test": "node --test \"**/*.test.js\""
   },
   "dependencies": { "discord.js": "^14.29.0" },
